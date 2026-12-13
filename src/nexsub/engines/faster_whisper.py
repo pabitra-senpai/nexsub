@@ -6,7 +6,11 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from ..core.device import resolve_device
+from ..core.device import (
+    configure_cuda_libraries,
+    is_cuda_runtime_error,
+    resolve_device,
+)
 from ..core.models import Segment, Transcript
 from .base import Engine, ProgressCallback, TranscribeOptions
 
@@ -59,7 +63,30 @@ class FasterWhisperEngine(Engine):
             options["download_root"] = str(Path(download_root).expanduser())
         options.update(model_kwargs)
 
-        self._model = WhisperModel(model_size, **options)
+        if selection.device == "cuda":
+            libraries = configure_cuda_libraries()
+            if libraries["dirs"]:
+                logger.debug("CUDA library directories: %s", ", ".join(libraries["dirs"]))
+
+        try:
+            self._model = WhisperModel(model_size, **options)
+        except Exception as exc:
+            if selection.device != "cuda" or not is_cuda_runtime_error(exc):
+                raise
+            self.device = "cpu"
+            self.compute_type = "int8"
+            self.device_warning = (
+                "CUDA libraries are unavailable, so transcription will run on the "
+                "CPU with int8 quantization. Install the CUDA 12 runtime "
+                '(`pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"`), set '
+                "NEXSUB_CUDA_LIB_DIRS, or pass --device cpu to silence this warning. "
+                f"Original error: {exc}"
+            )
+            logger.warning(self.device_warning)
+            options["device"] = "cpu"
+            options["compute_type"] = "int8"
+            self._model = WhisperModel(model_size, **options)
+
         logger.debug(
             "Loaded faster-whisper model %s on %s (%s)",
             model_size,
@@ -112,6 +139,7 @@ class FasterWhisperEngine(Engine):
                 "model": self.model_size,
                 "device": self.device,
                 "compute_type": self.compute_type,
+                "device_warning": self.device_warning,
                 "task": options.task,
                 "vad_filter": options.vad_filter,
             },

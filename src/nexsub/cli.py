@@ -161,6 +161,7 @@ def _print_info(as_json: bool) -> None:
         ("Python", info["python"]),
         ("Platform", info["platform"]),
         ("CUDA devices", info["cuda_devices"]),
+        ("CUDA libs", f"{len(info['cuda_library_dirs'])} dir(s)"),
         ("ffmpeg", "yes" if info["ffmpeg"] else "no"),
         ("faster-whisper", info["faster_whisper"] or "not installed"),
         ("PyAV", info["av"] or "not installed"),

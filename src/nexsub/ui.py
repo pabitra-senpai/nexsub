@@ -39,8 +39,11 @@ def _supports(callable_or_class: Any, parameter: str) -> bool:
 
 def _device_summary() -> str:
     info = env.runtime_info()
-    if info["cuda_devices"]:
-        device = f"{info['cuda_devices']} CUDA device(s) — GPU mode"
+    cuda_devices = info["cuda_devices"]
+    if cuda_devices and info["cuda_library_dirs"]:
+        device = f"{cuda_devices} CUDA device(s) — GPU mode"
+    elif cuda_devices:
+        device = f"{cuda_devices} CUDA device(s), but no CUDA libraries were found — CPU fallback"
     else:
         device = "no CUDA device — CPU int8 mode"
     return f"Runtime: **{info['runtime']}** &nbsp;|&nbsp; {device} &nbsp;|&nbsp; ffmpeg: {'yes' if info['ffmpeg'] else 'no'}"
@@ -114,7 +117,11 @@ def build_ui():
         if len(preview) > 20_000:
             preview = preview[:20_000] + "\n… preview truncated"
         transcript = result.transcript
-        status = (
+        warning = (transcript.metadata or {}).get("device_warning")
+        status = ""
+        if warning:
+            status += f"Warning: {warning}\n"
+        status += (
             f"Language: {transcript.language or 'unknown'} | "
             f"Cues: {len(transcript)} | "
             f"Duration: {transcript.duration or 0:.1f}s\n" + "\n".join(downloads)

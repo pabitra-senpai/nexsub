@@ -101,7 +101,7 @@ works out of the box; CUDA is used automatically when it is available.
 | Feature | What it does |
 | --- | --- |
 | **Fast default engine** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) via CTranslate2, with a small engine interface for adding others. |
-| **Automatic device selection** | CUDA → GPU `float16`; otherwise CPU `int8` with a clear warning. Override with `--device` and `--compute-type`. |
+| **Automatic device selection** | CUDA → GPU `float16`; otherwise CPU `int8` with a clear warning. Finds CUDA libraries from `nvidia-*-cu12` wheels and `/usr/local/cuda*`, and falls back to CPU instead of crashing when they are missing. Override with `--device` and `--compute-type`. |
 | **Readable cues** | Long segments are split at word boundaries with proportional timing; short fragments are merged. Overlaps and empty cues are repaired. |
 | **Four formats** | SRT, WebVTT, TXT, and JSON, including detected language and duration metadata. |
 | **Optional translation** | Per-cue translation with `nexsub[translate]`; timing never shifts. |
@@ -355,6 +355,16 @@ data = nexsub.to_json(transcript)
 The notebook is intentionally thin: it `pip install`s this package and calls
 `nexsub.ui.launch(share=True)`. Outputs go to `/content/nexsub_outputs`.
 
+Colab usually has CUDA runtime libraries from its PyTorch install. nexsub looks
+for them in `nvidia-*-cu12` wheels and `/usr/local/cuda*` and preloads them
+before loading the model. If they cannot be loaded, transcription continues on
+the CPU instead of failing — the banner and the result panel say so, and the run
+is simply slower. Check what was detected with:
+
+```python
+!nexsub info
+```
+
 To keep files across sessions, mount Drive and point nexsub at it **before**
 launching the UI:
 
@@ -382,9 +392,16 @@ nexsub transcribe talk.mp4
 python -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
 nexsub transcribe talk.mp4 --device cuda
 
+# CUDA installed somewhere unusual (e.g. a custom toolkit)
+export NEXSUB_CUDA_LIB_DIRS=/opt/cuda/lib64:/usr/lib/nvidia
+nexsub transcribe talk.mp4
+
 # Force CPU even on a GPU machine
 nexsub transcribe talk.mp4 --device cpu --compute-type int8
 ```
+
+The CUDA 12 wheels and a standard `/usr/local/cuda` install are detected
+automatically, so exported `LD_LIBRARY_PATH` is not required.
 
 Apple Silicon and other machines run on CPU with `int8` (CTranslate2 does not
 use Metal/MPS). When no CUDA device is visible, nexsub logs:
@@ -484,6 +501,7 @@ offline.
 | `NEXSUB_OUTPUT_DIR` | Default output directory (CLI `-o` / API `output_dir` win) |
 | `NEXSUB_RUNTIME` | Override runtime detection: `colab`, `local`, or `server` |
 | `NEXSUB_UI_AUTH` | Default `USER:PASSWORD` for `nexsub-ui` |
+| `NEXSUB_CUDA_LIB_DIRS` | Extra CUDA library directories (`os.pathsep`-separated), searched before auto-detection |
 | `HF_HOME` | Hugging Face cache location for downloaded models |
 | `CUDA_VISIBLE_DEVICES` | Standard CUDA device selection |
 
@@ -566,9 +584,13 @@ subtitles. `.gitignore` already covers common cases.
 Expected when no GPU is visible. CPU works but is slower. On NVIDIA systems,
 install `nvidia-cublas-cu12` and `nvidia-cudnn-cu12==9.*`, then retry.
 
-**`Could not load library libcudnn_ops.so` or `libcublas.so`**
-The CUDA runtime libraries are missing or mismatched. Install the pip wheels
-above, use `Dockerfile.gpu`, or fall back with `--device cpu`.
+**`Library libcublas.so.12 is not found or cannot be loaded`**
+CTranslate2 found a GPU but not the CUDA 12 runtime. nexsub probes
+`nvidia-*-cu12` wheels and `/usr/local/cuda*`, preloads what it finds, and
+retries on CPU with a warning if that fails. To stay on the GPU, install
+`nvidia-cublas-cu12` and `nvidia-cudnn-cu12==9.*`, or point
+`NEXSUB_CUDA_LIB_DIRS` at the directory that holds `libcublas.so.12`. Run
+`nexsub info` to see what was detected.
 
 **`open() got an unexpected keyword argument 'metadata_errors'`**
 This is a PyAV 19 / faster-whisper 1.2.1 incompatibility while decoding audio.

@@ -35,6 +35,7 @@ def test_runtime_info_shape(monkeypatch):
     info = env.runtime_info()
     assert info["runtime"] == "local"
     assert isinstance(info["cuda_devices"], int)
+    assert isinstance(info["cuda_library_dirs"], list)
     assert isinstance(info["ffmpeg"], bool)
     assert "faster_whisper" in info
     assert "av" in info

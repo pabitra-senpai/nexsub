@@ -110,9 +110,10 @@ def _package_version(distribution: str) -> str | None:
 def runtime_info() -> dict[str, Any]:
     """A JSON-serialisable summary used by ``nexsub info`` and the UI."""
     from .core.burn import ffmpeg_available
-    from .core.device import detect_cuda_devices
+    from .core.device import cuda_library_dirs, detect_cuda_devices
 
     runtime = detect_runtime()
+    cuda_dirs = cuda_library_dirs()
     return {
         "runtime": runtime.value,
         "colab": _is_colab(),
@@ -120,6 +121,7 @@ def runtime_info() -> dict[str, Any]:
         "python": platform.python_version(),
         "platform": platform.platform(),
         "cuda_devices": detect_cuda_devices(),
+        "cuda_library_dirs": cuda_dirs,
         "ffmpeg": ffmpeg_available(),
         "faster_whisper": _package_version("faster-whisper"),
         "av": _package_version("av"),
