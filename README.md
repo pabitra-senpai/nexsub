@@ -1,56 +1,145 @@
-# nexsub
+<h1 align="center">nexsub</h1>
 
-[![CI](https://github.com/pabitra-senpai/nexsub/actions/workflows/ci.yml/badge.svg)](https://github.com/pabitra-senpai/nexsub/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+<p align="center">
+  <strong>Subtitles from audio and video, powered by faster-whisper.</strong><br>
+  One package for Colab, laptops, servers, and containers.
+</p>
 
-**Subtitles from audio and video, powered by [faster-whisper](https://github.com/SYSTRAN/faster-whisper).**
+<p align="center">
+  <a href="https://github.com/pabitra-senpai/nexsub/actions/workflows/ci.yml">
+    <img alt="CI" src="https://github.com/pabitra-senpai/nexsub/actions/workflows/ci.yml/badge.svg">
+  </a>
+  <a href="LICENSE">
+    <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg">
+  </a>
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue.svg">
+  <a href="https://github.com/pabitra-senpai/nexsub/stargazers">
+    <img alt="GitHub stars" src="https://img.shields.io/github/stars/pabitra-senpai/nexsub?style=flat">
+  </a>
+</p>
 
-nexsub is a Python package with a CLI, a Gradio web UI, and a small Python API.
-It writes SRT, WebVTT, TXT, and JSON; cleans up Whisper's cue timing; optionally
-translates subtitles; and can burn them into a video with ffmpeg.
-
-Google Colab is **one supported runtime, not a dependency**. The same wheel runs
-on a laptop, in a container, and on a headless server. Colab-specific code is
-confined to [`src/nexsub/env.py`](src/nexsub/env.py) and the
-[Colab notebook](notebooks/nexsub_colab.ipynb).
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_colab.ipynb)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#cli">CLI</a> ·
+  <a href="#python-api">Python API</a> ·
+  <a href="#web-ui">Web UI</a> ·
+  <a href="#colab">Colab</a> ·
+  <a href="#docker">Docker</a>
+</p>
 
 ---
 
-## Features
+**nexsub** turns audio and video into **SRT, WebVTT, TXT, and JSON** subtitles. It
+runs Whisper models through [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
+cleans up cue timing, optionally translates subtitles, and can burn them into a
+video with ffmpeg.
 
-- **Default engine: faster-whisper** with a small engine interface for adding others.
-- **Automatic device selection** — CUDA when available, otherwise CPU with int8
-  quantization and a clear warning.
-- **Readable cues** — long Whisper segments are split at word boundaries with
-  proportional timing; short fragments are merged.
-- **Four formats** — SRT, WebVTT, TXT, and JSON, with language metadata.
-- **Optional translation** via `nexsub[translate]` that preserves cue timing.
-- **Optional burn-in** via the system `ffmpeg` binary.
-- **Three entry points** — `nexsub` (CLI), `nexsub-ui` (web UI with optional
-  password), and `import nexsub` (Python API).
-- **Portable** — CPU and GPU Docker images, a thin Colab notebook, and CI tests.
-- **No hardcoded paths, media, or secrets.**
+It ships as three things built on one core:
 
-## Install
+- a **CLI** (`nexsub`) for scripts and batch jobs,
+- a **Gradio web UI** (`nexsub-ui`) with optional password protection,
+- a **Python API** (`import nexsub`) for your own pipelines.
 
-nexsub is installed from this repository (a PyPI release is not published yet):
+Google Colab is **one supported runtime, not a dependency**. The same wheel runs
+on a laptop, in a container, and on a headless server. All Colab-specific code
+lives in [`src/nexsub/env.py`](src/nexsub/env.py) and the
+[thin Colab notebook](notebooks/nexsub_colab.ipynb).
+
+<p align="center">
+  <a href="https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_colab.ipynb">
+    <img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg">
+  </a>
+</p>
+
+## Quick start
 
 ```bash
+# 1. Install the CLI, UI, and translation extras straight from GitHub
+python -m pip install "nexsub[ui,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
+
+# 2. Generate SRT and VTT subtitles next to the input file
+nexsub transcribe talk.mp4 -f srt,vtt
+
+# 3. Or launch the web UI at http://127.0.0.1:7860
+nexsub-ui
+```
+
+There is no PyPI release yet, so install from this repository. CPU transcription
+works out of the box; CUDA is used automatically when it is available.
+
+<details>
+<summary><strong>Contents</strong></summary>
+
+- [Features](#features)
+- [Installation](#installation)
+- [CLI](#cli)
+- [Web UI](#web-ui)
+- [Python API](#python-api)
+- [Runtime guides](#runtime-guides)
+  - [Colab](#colab)
+  - [Local machine](#local-machine)
+  - [Docker](#docker)
+  - [Headless server](#headless-server)
+- [How it works](#how-it-works)
+- [Models](#models)
+- [Configuration](#configuration)
+- [Output formats](#output-formats)
+- [Project layout](#project-layout)
+- [Development](#development)
+- [Contributing](#contributing)
+- [Troubleshooting](#troubleshooting)
+- [Security and privacy](#security-and-privacy)
+- [Limitations](#limitations)
+- [Acknowledgements](#acknowledgements)
+- [Author](#author)
+- [License](#license)
+
+</details>
+
+## Features
+
+| Feature | What it does |
+| --- | --- |
+| **Fast default engine** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) via CTranslate2, with a small engine interface for adding others. |
+| **Automatic device selection** | CUDA → GPU `float16`; otherwise CPU `int8` with a clear warning. Override with `--device` and `--compute-type`. |
+| **Readable cues** | Long segments are split at word boundaries with proportional timing; short fragments are merged. Overlaps and empty cues are repaired. |
+| **Four formats** | SRT, WebVTT, TXT, and JSON, including detected language and duration metadata. |
+| **Optional translation** | Per-cue translation with `nexsub[translate]`; timing never shifts. |
+| **Optional burn-in** | Render subtitles into an MP4/MKV with the system `ffmpeg`. |
+| **Three interfaces** | `nexsub`, `nexsub-ui`, and `import nexsub`. |
+| **Portable** | CPU and GPU Docker images, a thin Colab notebook, and CI on Python 3.10–3.13. |
+| **Clean repo** | No hardcoded paths, no committed media, no secrets. |
+
+## Installation
+
+### Requirements
+
+- **Python 3.10+**
+- An **NVIDIA GPU** is optional. Without one, nexsub uses CPU `int8`.
+- **ffmpeg** is only needed for `--burn` (burn-in). Audio/video decoding is
+  handled by faster-whisper's bundled libraries.
+- The first run downloads the selected Whisper model from Hugging Face.
+
+### From GitHub
+
+```bash
+# CLI + Python API only
+python -m pip install "nexsub @ git+https://github.com/pabitra-senpai/nexsub.git"
+
+# Add the web UI
 python -m pip install "nexsub[ui] @ git+https://github.com/pabitra-senpai/nexsub.git"
+
+# Add the web UI and translation
+python -m pip install "nexsub[ui,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
 ```
 
 ### Extras
 
-| Extra | Adds | Install |
+| Extra | Adds | Entry point / module |
 | --- | --- | --- |
-| `ui` | Gradio web UI (`nexsub-ui`) | `pip install "nexsub[ui] @ git+…"` |
-| `translate` | Per-cue translation via deep-translator | `pip install "nexsub[translate] @ git+…"` |
-| `dev` | pytest, ruff, build | `pip install -e ".[dev]"` |
-
-Combine extras with commas: `"nexsub[ui,translate] @ git+…"`.
+| `ui` | Gradio web interface | `nexsub-ui` |
+| `translate` | Per-cue translation via deep-translator | `nexsub.core.translate` |
+| `dev` | pytest, pytest-cov, ruff, build | development only |
 
 ### From a clone
 
@@ -62,45 +151,67 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -e ".[ui,translate]"
 ```
 
-Python 3.10 or newer is required. System **ffmpeg is only needed for burn-in**;
-decoding is handled by faster-whisper's own bundled libraries.
+### ffmpeg
 
-## Quick start
+Only burn-in needs the system binary:
 
 ```bash
-# Write talk.srt next to the input
+# Debian / Ubuntu
+sudo apt install ffmpeg
+
+# macOS
+brew install ffmpeg
+
+# Windows (winget)
+winget install Gyan.FFmpeg
+```
+
+## CLI
+
+```bash
+nexsub --help
+nexsub transcribe --help
+nexsub info
+```
+
+### Common commands
+
+```bash
+# SRT next to the input file
 nexsub transcribe talk.mp4
 
 # Several formats into a folder
-nexsub transcribe talk.mp4 -f srt,vtt,txt,json -o subs/
+nexsub transcribe talk.mp4 -f srt,vtt,json -o subs/
 
-# Force a language and a larger model
+# Force language and use a larger model
 nexsub transcribe interview.m4a --model medium --language en
 
-# Translate the cues to Bengali (needs the translate extra)
+# Skip voice activity detection and give the model a hint
+nexsub transcribe panel.mp4 --no-vad --initial-prompt "Nexsub, CTranslate2, ffmpeg"
+
+# Translate cues to Bengali (needs nexsub[translate])
 nexsub transcribe talk.mp4 --translate bn
 
 # Burn subtitles into a copy of the video (needs ffmpeg)
-nexsub transcribe talk.mp4 --burn
+nexsub transcribe talk.mp4 --burn --font-size 26
 
-# Show runtime, CUDA, ffmpeg, and output-directory information
-nexsub info
+# Machine-readable runtime information
 nexsub info --json
 ```
 
-CLI output is script-friendly: written file paths are printed to stdout, one per
-line, while progress goes to stderr. Use `-q` to silence progress and `-v` for
-debug logs.
+Written file paths go to **stdout**, one per line, so the CLI composes with
+shell scripts. Progress and warnings go to **stderr**. Use `-q` to silence
+progress and `-v` for debug logging.
 
-### CLI options
+### Options
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--model` | `small` | Whisper model name or local path (`tiny`, `base`, `small`, `medium`, `large-v3`, `distil-large-v3`, …) |
-| `--language` | auto | ISO-639-1 code (`en`, `bn`, `hi`, …) or `auto` |
-| `--task` | `transcribe` | `transcribe`, or Whisper's `translate` (English output) |
+| `--model` | `small` | Model name or local path: `tiny`, `base`, `small`, `medium`, `large-v3`, `distil-large-v3`, … |
+| `--language` | auto | ISO-639-1 code (`en`, `bn`, `hi`, …), or `auto` |
+| `--task` | `transcribe` | `transcribe`, or Whisper's `translate` (English output only) |
 | `--device` | `auto` | `auto`, `cpu`, or `cuda` |
-| `--compute-type` | `auto` | `int8`, `float16`, `float32`, … (auto: float16 on CUDA, int8 on CPU) |
+| `--compute-type` | `auto` | `int8`, `float16`, `float32`, … (auto: `float16` on CUDA, `int8` on CPU) |
 | `--beam-size` | `5` | Beam search width |
 | `--no-vad` | off | Disable voice activity detection |
 | `--initial-prompt` | – | Hint text for names and terminology |
@@ -112,7 +223,19 @@ debug logs.
 | `--translate LANG` | off | Translate cues after transcription |
 | `--burn` | off | Burn an SRT into the input video |
 | `--font-size` | ffmpeg default | Burn-in font size |
-| `-q / -v` | off | Quiet progress / debug logging |
+| `-q` / `-v` | off | Quiet progress / debug logging |
+
+### Example output
+
+```srt
+1
+00:00:00,000 --> 00:00:02,480
+Welcome to nexsub.
+
+2
+00:00:02,480 --> 00:00:06,120
+Subtitles are generated locally on your machine.
+```
 
 ## Web UI
 
@@ -120,23 +243,24 @@ debug logs.
 nexsub-ui
 ```
 
-Open <http://127.0.0.1:7860>, upload a file, choose model/language/formats, and
-download the results.
+Open <http://127.0.0.1:7860>, upload an audio or video file, choose the model,
+language, formats, and optional translation, then download the results.
 
 ```bash
-# Expose on a server, with basic auth
+# Expose on a server with basic auth
 nexsub-ui --host 0.0.0.0 --port 7860 --auth alice:correct-horse-battery-staple
 
-# Or keep the password out of shell history
+# Keep the password out of shell history
 export NEXSUB_UI_AUTH='alice:correct-horse-battery-staple'
 nexsub-ui --host 0.0.0.0
 
-# Public Gradio tunnel (no port forwarding)
+# Public Gradio tunnel, no port forwarding
 nexsub-ui --share
 ```
 
-Put TLS and rate limiting in front of a public deployment (Caddy, nginx, or a
-platform proxy). `--share` uses Gradio's tunnel and is not a substitute for auth.
+The UI shows the detected runtime and whether CUDA is available. `--share` uses
+Gradio's tunnel and is **not** a replacement for authentication. For a public
+deployment, terminate TLS and add rate limiting at a reverse proxy.
 
 ## Python API
 
@@ -154,25 +278,29 @@ nexsub.write(transcript, "talk.vtt", "vtt")
 nexsub.write(transcript, "talk.json", "json")
 ```
 
-Run the whole pipeline and get every output path:
+### Full pipeline
 
 ```python
+import nexsub
+
 result = nexsub.generate(
     "talk.mp4",
     output_dir="subs",
     formats=["srt", "vtt"],
-    translate_to=None,  # e.g. "bn" with nexsub[translate]
-    burn=False,
+    translate_to=None,        # e.g. "bn" with nexsub[translate]
+    burn=False,               # True with ffmpeg installed
     model="small",
     on_progress=lambda fraction, message: print(f"{fraction:0.0%} {message}"),
 )
 
 for fmt, path in result.files.items():
     print(fmt, path)
-print(result.burned_video)
+
+print(result.burned_video)    # Path or None
+print(result.transcript)      # Transcript with normalised cues
 ```
 
-Reuse one loaded model across files:
+### Reuse a loaded model
 
 ```python
 from nexsub.core.transcribe import Transcriber
@@ -183,63 +311,118 @@ with Transcriber(create_engine("faster-whisper", model_size="small")) as transcr
     second = transcriber.transcribe("two.mp4")
 ```
 
-`Transcriber` closes the engine on exit. A pre-built engine passed to
-`nexsub.transcribe(..., engine=engine)` stays owned by the caller.
+`Transcriber` closes the engine on exit. When you pass a pre-built engine to
+`nexsub.transcribe(..., engine=engine)`, the caller keeps ownership.
+
+### Tune segmentation
+
+```python
+from nexsub import SegmentationConfig, transcribe
+
+transcript = transcribe(
+    "talk.mp4",
+    segmentation=SegmentationConfig(
+        max_chars=64,
+        max_duration=5.0,
+        max_gap=0.5,
+        merge=True,
+    ),
+)
+```
+
+### Render text without writing a file
+
+```python
+import nexsub
+
+transcript = nexsub.transcribe("talk.mp4")
+srt = nexsub.to_srt(transcript)                    # wrap at 42 characters
+plain = nexsub.to_vtt(transcript, line_length=None) # no wrapping
+txt = nexsub.to_txt(transcript, timestamps=True)
+data = nexsub.to_json(transcript)
+```
 
 ## Runtime guides
 
 ### Colab
 
 1. Open [notebooks/nexsub_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_colab.ipynb).
-2. Select **Runtime → Change runtime type → T4 GPU** (optional; CPU works).
+2. Optionally choose **Runtime → Change runtime type → T4 GPU**.
 3. Run the install cell, then the launch cell. A public Gradio link is printed.
 
-The notebook is deliberately thin: it `pip install`s this package and calls
-`nexsub.ui.launch(share=True)`. Outputs go to `/content/nexsub_outputs`; set
-`NEXSUB_OUTPUT_DIR=/content/drive/MyDrive/nexsub` after mounting Drive to keep
-them.
+The notebook is intentionally thin: it `pip install`s this package and calls
+`nexsub.ui.launch(share=True)`. Outputs go to `/content/nexsub_outputs`.
+
+To keep files across sessions, mount Drive and point nexsub at it **before**
+launching the UI:
+
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+
+import os
+os.environ["NEXSUB_OUTPUT_DIR"] = "/content/drive/MyDrive/nexsub"
+```
+
+You can also use the CLI inside a Colab cell:
+
+```bash
+!nexsub transcribe sample.mp4 -f srt,vtt -o /content/nexsub_outputs
+```
 
 ### Local machine
 
 ```bash
-# CPU (automatic)
+# CPU — selected automatically
 nexsub transcribe talk.mp4
 
-# NVIDIA GPU: install CUDA 12 libraries, then nexsub detects them
-pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+# NVIDIA GPU: install CUDA 12 runtime libraries, then let auto-detection work
+python -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
 nexsub transcribe talk.mp4 --device cuda
 
-# Apple Silicon and other machines run on CPU with int8
-nexsub transcribe talk.mp4
+# Force CPU even on a GPU machine
+nexsub transcribe talk.mp4 --device cpu --compute-type int8
 ```
 
-When no CUDA device is visible, nexsub logs a warning and uses CPU int8. The
-selection is recorded in the transcript metadata (`device`, `compute_type`) and
-shown in `nexsub info` and the UI header.
+Apple Silicon and other machines run on CPU with `int8` (CTranslate2 does not
+use Metal/MPS). When no CUDA device is visible, nexsub logs:
+
+```text
+WARNING: No CUDA device detected: running on CPU with int8 quantization.
+CPU transcription is much slower; use a machine with a CUDA GPU for long files.
+```
+
+The selected device and compute type are stored in transcript metadata and shown
+by `nexsub info` and in the UI header.
 
 ### Docker
 
-CPU:
+CPU image:
 
 ```bash
 docker build -t nexsub .
 docker run --rm -p 7860:7860 -v nexsub-data:/data nexsub
 ```
 
-GPU (requires the NVIDIA Container Toolkit):
+GPU image (requires the NVIDIA Container Toolkit):
 
 ```bash
 docker build -f Dockerfile.gpu -t nexsub:gpu .
 docker run --rm --gpus all -p 7860:7860 -v nexsub-data:/data nexsub:gpu
 ```
 
-Both images run the web UI on port 7860 as a non-root user. `/data` holds
-outputs and the Hugging Face model cache, so a named volume avoids re-downloads.
-Protect a public deployment:
+Both images run the UI on port **7860** as a non-root user. The `/data` volume
+holds outputs and the Hugging Face model cache, so models are not re-downloaded
+on every container start.
 
 ```bash
+# Password-protected deployment
 docker run --rm -p 7860:7860 -v nexsub-data:/data \
   -e NEXSUB_UI_AUTH='alice:change-me' nexsub
+
+# Run the CLI instead of the UI
+docker run --rm -v "$PWD:/media" --entrypoint nexsub nexsub \
+  transcribe /media/talk.mp4 -o /media/subs
 ```
 
 ### Headless server
@@ -248,61 +431,76 @@ docker run --rm -p 7860:7860 -v nexsub-data:/data \
 NEXSUB_RUNTIME=server nexsub-ui --host 0.0.0.0 --port 7860 --auth alice:change-me
 ```
 
-Use a reverse proxy for TLS. The CLI works unchanged over SSH, and
-`NEXSUB_OUTPUT_DIR` can point at a shared volume.
+Put nginx, Caddy, or another reverse proxy in front for TLS. The CLI works
+unchanged over SSH, and `NEXSUB_OUTPUT_DIR` can point at a shared volume.
 
 ## How it works
 
-```
+```text
 audio/video ──► engine (faster-whisper) ──► raw cues
                                              │
                                   segmenter (merge/split/timing)
                                              │
                          ┌───────────────────┴───────────────────┐
                          ▼                                       ▼
-                 formats: SRT/VTT/TXT/JSON            optional translate
+                 formats: SRT/VTT/TXT/JSON            optional translation
                          │                                       │
                          └──────────────► write ◄───────────────┘
                                              │
                                       optional ffmpeg burn-in
 ```
 
-- **Engines** implement `Engine.transcribe()` and are loaded lazily, so importing
-  nexsub does not import faster-whisper.
-- **Segmentation** merges cues when the gap is ≤ 0.75 s, the combined text is
-  ≤ `max_chars`, and the combined duration is ≤ `max_duration`. Long cues are
-  split at word boundaries with timing distributed by character count.
-- **Formats** wrap SRT/VTT lines at 42 characters by default; pass
-  `line_length=None` to `nexsub.dumps()` for unwrapped output.
-- **Safety rails** — overlapping cues are repaired, empty cues are dropped, and
-  cue numbering is sequential.
+- **Engines** implement `Engine.transcribe()` and are imported lazily, so
+  `import nexsub` never imports faster-whisper or Gradio.
+- **Segmentation** merges neighbouring cues when the gap is ≤ `max_gap`, the
+  combined text is ≤ `max_chars`, and the combined duration is ≤ `max_duration`.
+  Long cues are split at word boundaries with timing distributed by character
+  count.
+- **Formats** wrap SRT/VTT lines at 42 characters by default. Pass
+  `line_length=None` to disable wrapping.
+- **Safety rails** repair overlaps, drop empty cues, and renumber cues
+  sequentially.
 
-### Models and speed
+## Models
 
 | Model | Relative speed | Notes |
 | --- | --- | --- |
-| `tiny` / `base` | fastest | Drafts, quick tests |
+| `tiny` / `base` | fastest | Drafts and quick tests |
 | `small` | balanced | Default |
 | `medium` | slower | Better accuracy |
 | `large-v3` | slowest | Best accuracy, GPU recommended |
 | `distil-large-v3` | fast | English-focused distillation |
 
-Model files are downloaded on first use into the Hugging Face cache (`HF_HOME`
-overrides the location). Pass a local directory as `--model` to stay offline.
+Model files are downloaded on first use into the Hugging Face cache. Set
+`HF_HOME` to move the cache, or pass a local directory as `--model` to stay
+offline.
 
 ## Configuration
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXSUB_OUTPUT_DIR` | Default output directory (CLI `-o` and API `output_dir` win) |
+| `NEXSUB_OUTPUT_DIR` | Default output directory (CLI `-o` / API `output_dir` win) |
 | `NEXSUB_RUNTIME` | Override runtime detection: `colab`, `local`, or `server` |
 | `NEXSUB_UI_AUTH` | Default `USER:PASSWORD` for `nexsub-ui` |
 | `HF_HOME` | Hugging Face cache location for downloaded models |
 | `CUDA_VISIBLE_DEVICES` | Standard CUDA device selection |
 
+## Output formats
+
+| Format | Extension | Best for |
+| --- | --- | --- |
+| SubRip | `.srt` | Most players, editors, and video platforms |
+| WebVTT | `.vtt` | HTML5 video and web players |
+| Plain text | `.txt` | Transcripts and downstream text processing |
+| JSON | `.json` | Pipelines needing timings, language, and metadata |
+
+JSON includes cue IDs, start/end times, text, detected language, language
+probability, duration, source path, and engine metadata. TXT can include
+timestamps through the API (`nexsub.to_txt(transcript, timestamps=True)`).
+
 ## Project layout
 
-```
+```text
 .
 ├── src/nexsub/
 │   ├── __init__.py          # public exports
@@ -321,7 +519,7 @@ overrides the location). Pass a local directory as `--model` to stay offline.
 │   └── engines/
 │       ├── base.py          # Engine interface + lazy registry
 │       └── faster_whisper.py
-├── tests/                   # formats, segmentation, device, translation, burn
+├── tests/                   # formats, segmentation, device, translation, burn, API
 ├── notebooks/nexsub_colab.ipynb
 ├── examples/python_api.py
 ├── Dockerfile               # CPU
@@ -332,51 +530,115 @@ overrides the location). Pass a local directory as `--model` to stay offline.
 ## Development
 
 ```bash
+git clone https://github.com/pabitra-senpai/nexsub.git
+cd nexsub
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,ui,translate]"
+python -m pip install -e ".[dev,ui,translate]"
 
 ruff check .
 pytest
 python -m build
 ```
 
-The test suite is CPU-only and downloads no models: format rendering,
-segmentation, device selection, translation timing, and ffmpeg filter escaping
-are all unit-tested.
+The test suite is CPU-only and downloads no models. It covers format rendering,
+segmentation and timing, device selection, translation timing, ffmpeg filter
+escaping, and the API pipeline with a fake engine.
 
-## Limitations
+## Contributing
 
-- Translation uses the unofficial Google web endpoint through `deep-translator`;
-  long files may hit rate limits. Failed cues keep their original text.
-- Whisper's built-in `--task translate` only produces English. Use
-  `--translate LANG` for other targets.
-- No speaker diarization or word-level karaoke output.
-- Burn-in re-encodes the video with libx264 (audio is copied).
-- GPU transcription requires a matching NVIDIA driver and CUDA 12 libraries.
+Issues and pull requests are welcome.
+
+1. Open an issue for bugs or larger feature ideas.
+2. Fork the repo and create a branch: `git checkout -b feature/my-change`.
+3. Keep changes focused, add tests where it makes sense, and run `ruff check .`
+   plus `pytest`.
+4. Describe the user-visible change in your pull request.
+
+Please do not commit media files, model weights, credentials, or generated
+subtitles. `.gitignore` already covers common cases.
 
 ## Troubleshooting
 
 **"No CUDA device detected: running on CPU with int8 quantization."**
-Expected when no GPU is visible. CPU works but is slower; on NVIDIA systems
+Expected when no GPU is visible. CPU works but is slower. On NVIDIA systems,
 install `nvidia-cublas-cu12` and `nvidia-cudnn-cu12==9.*`, then retry.
 
 **`Could not load library libcudnn_ops.so` or `libcublas.so`**
 The CUDA runtime libraries are missing or mismatched. Install the pip wheels
-above, use `Dockerfile.gpu`, or select `--device cpu`.
+above, use `Dockerfile.gpu`, or fall back with `--device cpu`.
 
 **`ffmpeg was not found on PATH`**
 Burn-in needs the system binary: `apt install ffmpeg`, `brew install ffmpeg`, or
-use the Docker image. Transcription itself does not need it.
+the Docker image. Transcription itself does not need it.
 
-**Translation errors / rate limits**
-Install the extra (`pip install "nexsub[translate]"`), check network access, and
-retry. Per-cue failures fall back to the original text; if every cue fails,
-nexsub raises an error.
+**Translation errors or rate limits**
+Install the extra (`pip install "nexsub[translate] @ git+https://github.com/pabitra-senpai/nexsub.git"`), check network
+access, and retry. Failed cues keep their original text. If every cue fails,
+nexsub raises an error instead of writing untranslated output silently.
 
 **The first run is slow**
 The model is downloading. Later runs reuse the cache; mount `/data` in Docker or
 set `HF_HOME` to keep it.
+
+**GPU runs out of memory**
+Use a smaller model (`small` or `base`), a shorter input, or
+`--compute-type int8_float16`.
+
+**Wrong language detected**
+Pass `--language` with an ISO-639-1 code. For translation, also check the target
+code (`--translate bn`, `--translate en`, …).
+
+**The UI share link does not open**
+`--share` needs outbound access to Gradio's tunnel service. On restricted
+networks, use `--host 0.0.0.0` behind your own reverse proxy instead.
+
+**Subtitles look like one long line**
+SRT/VTT wrapping defaults to 42 characters per line. Adjust cue length with
+`--max-chars`, or call `nexsub.to_srt(transcript, line_length=None)` to disable
+wrapping entirely.
+
+## Security and privacy
+
+- **Basic auth is not encryption.** Use HTTPS (a reverse proxy or a private
+  network) whenever `--auth` is enabled over a public network.
+- **No telemetry.** nexsub does not include analytics or call home.
+- **Local processing.** Audio/video stays on the machine; model downloads come
+  from Hugging Face.
+- **Translation leaves the machine.** With `--translate`, cue text is sent to
+  the Google web endpoint used by deep-translator. Skip translation for
+  sensitive content, and check the provider's terms.
+- **Secrets belong in environment variables** (`NEXSUB_UI_AUTH`), not in commits
+  or Dockerfiles. The Docker images run as a non-root user.
+
+## Limitations
+
+- No speaker diarization or word-level karaoke output.
+- Whisper can hallucinate text on silence or music; VAD (on by default) reduces
+  this.
+- Whisper's built-in `--task translate` only produces English. Use
+  `--translate LANG` for other targets.
+- Translation uses an unofficial web endpoint and may hit rate limits.
+- Burn-in re-encodes the video with libx264 (audio is copied).
+- GPU transcription needs a matching NVIDIA driver and CUDA 12 libraries.
+
+## Acknowledgements
+
+nexsub stands on excellent open-source work:
+
+- [OpenAI Whisper](https://github.com/openai/whisper) for the models.
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and
+  [CTranslate2](https://github.com/OpenNMT/CTranslate2) for fast inference.
+- [Gradio](https://www.gradio.app/) for the web UI.
+- [FFmpeg](https://ffmpeg.org/) for burn-in and media handling.
+- [deep-translator](https://github.com/nidhaloff/deep-translator) for optional
+  translation.
+
+## Author
+
+Created and maintained by **[Pabitra Sen (@pabitra-senpai)](https://github.com/pabitra-senpai)**.
+
+If nexsub saves you time, a ⭐ on the repository helps others find it.
 
 ## License
 
