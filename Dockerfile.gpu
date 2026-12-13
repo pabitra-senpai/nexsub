@@ -1,0 +1,36 @@
+# GPU image: CUDA 12 + cuDNN runtime with automatic GPU detection.
+# Requires the NVIDIA Container Toolkit on the host:
+#   docker run --gpus all -p 7860:7860 -v nexsub-data:/data nexsub:gpu
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    NEXSUB_OUTPUT_DIR=/data \
+    HF_HOME=/data/.cache/huggingface \
+    NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        python3 \
+        python3-pip \
+        ffmpeg \
+        libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+RUN pip3 install ".[ui]"
+
+RUN useradd --create-home --uid 1000 nexsub \
+    && mkdir -p /data \
+    && chown -R nexsub:nexsub /data /app
+USER nexsub
+
+VOLUME ["/data"]
+EXPOSE 7860
+
+ENTRYPOINT ["nexsub-ui", "--host", "0.0.0.0", "--port", "7860", "--no-browser"]

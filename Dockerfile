@@ -1,0 +1,27 @@
+# CPU image: CPU int8 transcription with the Gradio UI.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    NEXSUB_OUTPUT_DIR=/data \
+    HF_HOME=/data/.cache/huggingface
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+RUN pip install ".[ui]"
+
+RUN useradd --create-home --uid 1000 nexsub \
+    && mkdir -p /data \
+    && chown -R nexsub:nexsub /data /app
+USER nexsub
+
+VOLUME ["/data"]
+EXPOSE 7860
+
+ENTRYPOINT ["nexsub-ui", "--host", "0.0.0.0", "--port", "7860", "--no-browser"]

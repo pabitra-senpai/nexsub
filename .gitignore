@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Packaging / local installs
+*.whl
+*.tar.gz
+pip-wheel-metadata/
+
+# Media and generated subtitles (never commit user content)
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.srt
+*.vtt
+outputs/
+nexsub_outputs/
+!tests/**/*.srt
+
+# Secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+secrets/
+.hf/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Notebook scratch
+.ipynb_checkpoints/

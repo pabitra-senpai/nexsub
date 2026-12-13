@@ -1,0 +1,170 @@
+"""High-level Python API.
+
+Typical use::
+
+    import nexsub
+
+    transcript = nexsub.transcribe("talk.mp4", model="small")
+    print(transcript.language, len(transcript))
+    nexsub.write(transcript, "talk.srt")
+
+Or run the whole pipeline (transcribe, optionally translate, write, burn)::
+
+    result = nexsub.generate("talk.mp4", formats=["srt", "vtt"])
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import env
+from .core.burn import burn_subtitles
+from .core.formats import normalise_format, write
+from .core.models import Transcript
+from .core.segmenter import SegmentationConfig
+from .core.transcribe import transcribe_media
+from .core.translate import translate_transcript
+from .engines.base import Engine, ProgressCallback, TranscribeOptions
+
+
+@dataclass
+class GenerationResult:
+    """Everything produced by :func:`generate`."""
+
+    transcript: Transcript
+    files: dict[str, Path] = field(default_factory=dict)
+    burned_video: Path | None = None
+
+
+def transcribe(
+    media: str | Path,
+    *,
+    model: str = "small",
+    language: str | None = None,
+    task: str = "transcribe",
+    device: str = "auto",
+    compute_type: str = "auto",
+    beam_size: int = 5,
+    vad_filter: bool = True,
+    initial_prompt: str | None = None,
+    engine: str | Engine = "faster-whisper",
+    segmentation: SegmentationConfig | None = None,
+    on_progress: ProgressCallback | None = None,
+    engine_options: dict | None = None,
+) -> Transcript:
+    """Transcribe a media file and return normalised cues.
+
+    ``device="auto"`` (the default) uses CUDA when available and otherwise
+    falls back to CPU with int8, logging a clear warning.
+    """
+    options = TranscribeOptions(
+        language=language,
+        task=task,
+        beam_size=beam_size,
+        vad_filter=vad_filter,
+        initial_prompt=initial_prompt,
+    )
+    options_for_engine = {
+        "model_size": model,
+        "device": device,
+        "compute_type": compute_type,
+    }
+    options_for_engine.update(engine_options or {})
+    return transcribe_media(
+        media,
+        engine=engine,
+        options=options,
+        segmentation=segmentation,
+        engine_options=options_for_engine,
+        on_progress=on_progress,
+    )
+
+
+def _normalise_formats(formats: str | Iterable[str]) -> list[str]:
+    if isinstance(formats, str):
+        items = [item.strip() for item in formats.split(",")]
+    else:
+        items = [str(item).strip() for item in formats]
+    normalised: list[str] = []
+    for item in items:
+        if not item:
+            continue
+        fmt = normalise_format(item)
+        if fmt not in normalised:
+            normalised.append(fmt)
+    if not normalised:
+        raise ValueError("At least one output format is required.")
+    return normalised
+
+
+def generate(
+    media: str | Path,
+    *,
+    output_dir: str | Path | None = None,
+    formats: str | Iterable[str] = ("srt",),
+    translate_to: str | None = None,
+    burn: bool = False,
+    burn_options: dict | None = None,
+    model: str = "small",
+    language: str | None = None,
+    task: str = "transcribe",
+    device: str = "auto",
+    compute_type: str = "auto",
+    beam_size: int = 5,
+    vad_filter: bool = True,
+    initial_prompt: str | None = None,
+    segmentation: SegmentationConfig | None = None,
+    engine: str | Engine = "faster-whisper",
+    engine_options: dict | None = None,
+    on_progress: ProgressCallback | None = None,
+) -> GenerationResult:
+    """Run transcription, optional translation, subtitle files, and burn-in."""
+    requested = _normalise_formats(formats)
+    if burn and "srt" not in requested:
+        requested.append("srt")
+
+    transcript = transcribe(
+        media,
+        model=model,
+        language=language,
+        task=task,
+        device=device,
+        compute_type=compute_type,
+        beam_size=beam_size,
+        vad_filter=vad_filter,
+        initial_prompt=initial_prompt,
+        engine=engine,
+        segmentation=segmentation,
+        on_progress=on_progress,
+        engine_options=engine_options,
+    )
+
+    if translate_to:
+        transcript = translate_transcript(
+            transcript,
+            translate_to,
+            source=transcript.language,
+            on_progress=on_progress,
+        )
+
+    media_path = Path(media).expanduser()
+    target_dir = Path(output_dir).expanduser() if output_dir else env.default_output_dir()
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    files: dict[str, Path] = {}
+    for fmt in requested:
+        files[fmt] = write(transcript, target_dir / f"{media_path.stem}.{fmt}", fmt)
+
+    burned: Path | None = None
+    if burn:
+        suffix = media_path.suffix or ".mp4"
+        burned = burn_subtitles(
+            media_path,
+            files["srt"],
+            target_dir / f"{media_path.stem}.burned{suffix}",
+            **(burn_options or {}),
+        )
+
+    return GenerationResult(transcript=transcript, files=files, burned_video=burned)
