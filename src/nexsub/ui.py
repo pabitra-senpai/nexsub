@@ -7,6 +7,7 @@ extra installed. Colab is only special-cased through :mod:`nexsub.env`.
 from __future__ import annotations
 
 import argparse
+import inspect
 import os
 import sys
 from typing import Any
@@ -28,6 +29,14 @@ def _require_gradio():
     return gr
 
 
+def _supports(callable_or_class: Any, parameter: str) -> bool:
+    """True when a Gradio object accepts ``parameter`` (version-agnostic)."""
+    try:
+        return parameter in inspect.signature(callable_or_class).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def _device_summary() -> str:
     info = env.runtime_info()
     if info["cuda_devices"]:
@@ -40,6 +49,22 @@ def _device_summary() -> str:
 def build_ui():
     """Build and return the Gradio app (requires the ``ui`` extra)."""
     gr = _require_gradio()
+    theme = gr.themes.Soft()
+    blocks_options: dict[str, Any] = {"title": "nexsub"}
+    if _supports(gr.Blocks, "theme"):
+        # Gradio 4/5 accepts theme on Blocks; Gradio 6 moved it to launch().
+        blocks_options["theme"] = theme
+
+    preview_options: dict[str, Any] = {
+        "label": "SRT preview",
+        "lines": 18,
+        "max_lines": 30,
+    }
+    if _supports(gr.Textbox, "show_copy_button"):
+        preview_options["show_copy_button"] = True
+    elif _supports(gr.Textbox, "buttons"):
+        # Gradio 6 replaced show_copy_button with buttons=["copy"].
+        preview_options["buttons"] = ["copy"]
 
     def run(
         media: str | None,
@@ -96,7 +121,7 @@ def build_ui():
         )
         return downloads, preview, status
 
-    with gr.Blocks(title="nexsub", theme=gr.themes.Soft()) as demo:
+    with gr.Blocks(**blocks_options) as demo:
         gr.Markdown("# nexsub\nSubtitles with faster-whisper, on Colab, your laptop, or a server.")
         gr.Markdown(_device_summary())
         with gr.Row():
@@ -155,12 +180,7 @@ def build_ui():
                 submit = gr.Button("Generate subtitles", variant="primary")
             with gr.Column(scale=7):
                 downloads = gr.File(label="Downloads", file_count="multiple")
-                preview = gr.Textbox(
-                    label="SRT preview",
-                    lines=18,
-                    max_lines=30,
-                    show_copy_button=True,
-                )
+                preview = gr.Textbox(**preview_options)
                 status = gr.Textbox(label="Status", lines=4, interactive=False)
 
         submit.click(
@@ -168,6 +188,7 @@ def build_ui():
             inputs=[media, model, language, task, translate_to, formats, burn, output_dir],
             outputs=[downloads, preview, status],
         )
+    demo._nexsub_theme = theme
     return demo
 
 
@@ -193,20 +214,26 @@ def launch(
     prevent_thread_lock: bool | None = None,
 ) -> Any:
     """Launch the web UI. Used by ``nexsub-ui`` and the Colab notebook."""
+    gr = _require_gradio()
     demo = build_ui()
     demo.queue()
     if prevent_thread_lock is None:
         # In Colab the cell should return so users can keep working.
         prevent_thread_lock = env.is_colab()
-    app, local_url, share_url = demo.launch(
-        server_name=host,
-        server_port=port,
-        share=share,
-        auth=auth,
-        inbrowser=open_browser,
-        prevent_thread_lock=prevent_thread_lock,
-        show_error=True,
-    )
+    launch_options: dict[str, Any] = {
+        "server_name": host,
+        "server_port": port,
+        "share": share,
+        "auth": auth,
+        "inbrowser": open_browser,
+        "prevent_thread_lock": prevent_thread_lock,
+        "show_error": True,
+    }
+    theme = getattr(demo, "_nexsub_theme", None)
+    if theme is not None and not _supports(gr.Blocks, "theme") and _supports(demo.launch, "theme"):
+        # Gradio 6 expects the theme at launch time instead of on Blocks.
+        launch_options["theme"] = theme
+    app, local_url, share_url = demo.launch(**launch_options)
     if prevent_thread_lock:
         print(f"nexsub UI: {share_url or local_url}")
     return app

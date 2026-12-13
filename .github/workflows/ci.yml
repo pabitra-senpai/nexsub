@@ -32,8 +32,16 @@ jobs:
         run: pytest
 
   extras:
-    name: Optional extras import
+    name: Extras (Gradio ${{ matrix.gradio }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - gradio: "5.x"
+            spec: "gradio>=5,<6"
+          - gradio: "6.x"
+            spec: "gradio>=6,<7"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -43,11 +51,11 @@ jobs:
       - name: Install all extras
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[ui,translate]"
-      - name: Import UI and translation dependencies
-        run: |
-          python -c "from nexsub.ui import _require_gradio; _require_gradio()"
-          python -c "import deep_translator"
+          pip install -e ".[ui,translate,dev]" "${{ matrix.spec }}"
+      - name: Import translation dependencies
+        run: python -c "import deep_translator"
+      - name: Test UI with optional extras
+        run: pytest
 
   package:
     name: Build package
