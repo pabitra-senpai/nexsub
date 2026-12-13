@@ -12,6 +12,7 @@ import os
 import platform
 import sys
 from enum import Enum
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +100,13 @@ def default_output_dir() -> Path:
     return Path.cwd() / "nexsub_outputs"
 
 
+def _package_version(distribution: str) -> str | None:
+    try:
+        return version(distribution)
+    except PackageNotFoundError:
+        return None
+
+
 def runtime_info() -> dict[str, Any]:
     """A JSON-serialisable summary used by ``nexsub info`` and the UI."""
     from .core.burn import ffmpeg_available
@@ -113,5 +121,7 @@ def runtime_info() -> dict[str, Any]:
         "platform": platform.platform(),
         "cuda_devices": detect_cuda_devices(),
         "ffmpeg": ffmpeg_available(),
+        "faster_whisper": _package_version("faster-whisper"),
+        "av": _package_version("av"),
         "output_dir": str(default_output_dir()),
     }

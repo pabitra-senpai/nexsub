@@ -119,6 +119,8 @@ works out of the box; CUDA is used automatically when it is available.
 - **ffmpeg** is only needed for `--burn` (burn-in). Audio/video decoding is
   handled by faster-whisper's bundled libraries.
 - The first run downloads the selected Whisper model from Hugging Face.
+- PyAV is currently pinned to `<19` because faster-whisper 1.2.x passes an
+  argument that PyAV 19 removed.
 
 ### From GitHub
 
@@ -567,6 +569,11 @@ install `nvidia-cublas-cu12` and `nvidia-cudnn-cu12==9.*`, then retry.
 **`Could not load library libcudnn_ops.so` or `libcublas.so`**
 The CUDA runtime libraries are missing or mismatched. Install the pip wheels
 above, use `Dockerfile.gpu`, or fall back with `--device cpu`.
+
+**`open() got an unexpected keyword argument 'metadata_errors'`**
+This is a PyAV 19 / faster-whisper 1.2.1 incompatibility while decoding audio.
+nexsub pins `av<19`; upgrade nexsub (the install cell uses `--upgrade`) or run
+`pip install "av<19"`, then restart the kernel/session.
 
 **`ffmpeg was not found on PATH`**
 Burn-in needs the system binary: `apt install ffmpeg`, `brew install ffmpeg`, or

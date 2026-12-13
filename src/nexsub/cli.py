@@ -153,15 +153,21 @@ def _print_info(as_json: bool) -> None:
     if as_json:
         print(json.dumps(info, indent=2))
         return
-    print(f"nexsub:       {__version__}")
-    print(f"Runtime:      {info['runtime']}")
-    print(f"Colab:        {'yes' if info['colab'] else 'no'}")
-    print(f"Container:    {'yes' if info['container'] else 'no'}")
-    print(f"Python:       {info['python']}")
-    print(f"Platform:     {info['platform']}")
-    print(f"CUDA devices: {info['cuda_devices']}")
-    print(f"ffmpeg:       {'yes' if info['ffmpeg'] else 'no'}")
-    print(f"Output dir:   {info['output_dir']}")
+    rows = [
+        ("nexsub", __version__),
+        ("Runtime", info["runtime"]),
+        ("Colab", "yes" if info["colab"] else "no"),
+        ("Container", "yes" if info["container"] else "no"),
+        ("Python", info["python"]),
+        ("Platform", info["platform"]),
+        ("CUDA devices", info["cuda_devices"]),
+        ("ffmpeg", "yes" if info["ffmpeg"] else "no"),
+        ("faster-whisper", info["faster_whisper"] or "not installed"),
+        ("PyAV", info["av"] or "not installed"),
+        ("Output dir", info["output_dir"]),
+    ]
+    for label, value in rows:
+        print(f"{label + ':':<15} {value}")
 
 
 def _parse_formats(raw: str) -> list[str]:
