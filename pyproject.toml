@@ -60,6 +60,7 @@ include = [
   "/tests",
   "/notebooks",
   "/examples",
+  "/deploy",
   "/README.md",
   "/LICENSE",
 ]
