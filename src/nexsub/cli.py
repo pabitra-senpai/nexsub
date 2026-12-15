@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from .__about__ import __version__
 from .api import generate
 from .core.formats import normalise_format
 from .core.segmenter import SegmentationConfig
-from .env import runtime_info
+from .env import default_output_dir, runtime_info
 
 EXAMPLES = """examples:
   nexsub transcribe talk.mp4
@@ -195,23 +196,28 @@ def _run_transcribe(args: argparse.Namespace, parser: argparse.ArgumentParser) -
     except ValueError as exc:
         parser.error(str(exc))
 
-    output_dir = Path(args.output_dir).expanduser() if args.output_dir else source.parent
+    if args.output_dir:
+        output_dir = Path(args.output_dir).expanduser()
+    elif os.environ.get("NEXSUB_OUTPUT_DIR", "").strip():
+        output_dir = default_output_dir()
+    else:
+        output_dir = source.parent
     language = None if (args.language or "").lower() in {"", "auto"} else args.language
-    segmentation = SegmentationConfig(
-        max_chars=args.max_chars,
-        max_duration=args.max_duration,
-        merge=args.merge,
-    )
     progress = _ProgressPrinter(enabled=not args.quiet)
 
     try:
+        segmentation = SegmentationConfig(
+            max_chars=args.max_chars,
+            max_duration=args.max_duration,
+            merge=args.merge,
+        )
         result = generate(
             source,
             output_dir=output_dir,
             formats=formats,
             translate_to=args.translate,
             burn=args.burn,
-            burn_options={"font_size": args.font_size} if args.font_size else None,
+            burn_options={"font_size": args.font_size} if args.font_size is not None else None,
             model=args.model,
             language=language,
             task=args.task,
@@ -227,7 +233,7 @@ def _run_transcribe(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         progress.finish()
         print("Cancelled.", file=sys.stderr)
         return 130
-    except (ImportError, FileNotFoundError, FileExistsError, ValueError, RuntimeError) as exc:
+    except (ImportError, OSError, ValueError, RuntimeError) as exc:
         progress.finish()
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -249,6 +255,10 @@ def main(argv: list[str] | None = None) -> int:
         format="%(levelname)s: %(message)s",
     )
     if args.command == "info":
-        _print_info(args.json)
+        try:
+            _print_info(args.json)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
         return 0
     return _run_transcribe(args, parser)

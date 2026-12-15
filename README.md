@@ -411,8 +411,9 @@ WARNING: No CUDA device detected: running on CPU with int8 quantization.
 CPU transcription is much slower; use a machine with a CUDA GPU for long files.
 ```
 
-The selected device and compute type are stored in transcript metadata and shown
-by `nexsub info` and in the UI header.
+The selected device and compute type are stored in each transcript's metadata.
+`nexsub info` and the UI header report the machine's detected devices and
+libraries; the exact per-run selection appears in transcript metadata.
 
 ### Docker
 
@@ -498,7 +499,7 @@ offline.
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXSUB_OUTPUT_DIR` | Default output directory (CLI `-o` / API `output_dir` win) |
+| `NEXSUB_OUTPUT_DIR` | Default output directory for the API/UI and for the CLI when `-o` is omitted (otherwise the input file's folder) |
 | `NEXSUB_RUNTIME` | Override runtime detection: `colab`, `local`, or `server` |
 | `NEXSUB_UI_AUTH` | Default `USER:PASSWORD` for `nexsub-ui` |
 | `NEXSUB_CUDA_LIB_DIRS` | Extra CUDA library directories (`os.pathsep`-separated), searched before auto-detection |

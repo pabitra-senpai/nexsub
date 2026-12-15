@@ -60,30 +60,35 @@ def translate_transcript(
 
     segments: list[Segment] = []
     failures = 0
+    attempts = 0
     total = len(transcript.segments)
     for index, segment in enumerate(transcript.segments):
         translated = segment.text
         if segment.text:
+            attempts += 1
+            last_error: object = "translator returned empty text"
             for attempt in range(retries + 1):
                 try:
                     candidate = translator.translate(segment.text)
                     if candidate and candidate.strip():
                         translated = candidate.strip()
-                    break
+                        break
+                    last_error = "translator returned empty text"
                 except Exception as exc:  # network errors from the provider
-                    if attempt >= retries:
-                        failures += 1
-                        logger.warning(
-                            "Translation failed for cue %s (%s); keeping original text.",
-                            index + 1,
-                            exc,
-                        )
-        segments.append(Segment(segment.start, segment.end, translated))
+                    last_error = exc
+                if attempt >= retries:
+                    failures += 1
+                    logger.warning(
+                        "Translation failed for cue %s (%s); keeping original text.",
+                        index + 1,
+                        last_error,
+                    )
+        segments.append(Segment(segment.start, segment.end, translated, id=segment.id))
 
         if on_progress is not None and total:
             on_progress((index + 1) / total, f"Translated {index + 1}/{total} cues")
 
-    if total and failures == total:
+    if attempts and failures == attempts:
         raise RuntimeError(
             "Translation failed for every cue. Check your network connection or "
             "try again with a different target language."

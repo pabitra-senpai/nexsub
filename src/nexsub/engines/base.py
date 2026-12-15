@@ -33,6 +33,8 @@ class TranscribeOptions:
     def __post_init__(self) -> None:
         if self.language:
             self.language = self.language.strip().lower() or None
+            if self.language == "auto":
+                self.language = None
         if self.task not in {"transcribe", "translate"}:
             raise ValueError("task must be 'transcribe' or 'translate'")
         if self.beam_size < 1:

@@ -278,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             open_browser=not args.no_browser,
             prevent_thread_lock=False,
         )
-    except ImportError as exc:
+    except (ImportError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

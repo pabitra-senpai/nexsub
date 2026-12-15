@@ -20,7 +20,10 @@ def ffmpeg_available() -> bool:
 def escape_filter_path(path: str | Path) -> str:
     """Escape a filename for use as an ffmpeg filter option."""
     value = str(path).replace("\\", "/")
-    value = value.replace("'", "\\'").replace(":", "\\:")
+    value = value.replace(":", "\\:")
+    # Inside an ffmpeg single-quoted string a literal quote is written as
+    # '\'' (close quote, escaped quote, reopen quote); \' alone is not enough.
+    value = value.replace("'", "'\\''")
     return f"'{value}'"
 
 

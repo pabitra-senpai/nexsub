@@ -18,7 +18,9 @@ SUPPORTED_FORMATS: tuple[str, ...] = ("srt", "vtt", "txt", "json")
 
 def format_timestamp(seconds: float, *, separator: str = ",") -> str:
     """Format seconds as ``HH:MM:SS,mmm`` (SRT) or ``HH:MM:SS.mmm`` (VTT)."""
-    total_ms = int(round(max(0.0, float(seconds)) * 1000))
+    # Round half up (Python's round() is banker's rounding, which would turn
+    # 0.0005 s into 0 ms instead of 1 ms).
+    total_ms = int(max(0.0, float(seconds)) * 1000 + 0.5)
     hours, remainder = divmod(total_ms, 3_600_000)
     minutes, remainder = divmod(remainder, 60_000)
     secs, millis = divmod(remainder, 1_000)

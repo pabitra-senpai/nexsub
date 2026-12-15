@@ -217,6 +217,9 @@ def resolve_device(
             )
     elif requested == "cuda" and cuda_devices == 0:
         resolved = "cpu"
+        # CPU only supports a subset of compute types; keep the fallback usable
+        # and make the warning describe what actually happens.
+        precision = "int8"
         warning = (
             "CUDA was requested but no compatible GPU was detected. "
             "Falling back to CPU with int8 quantization."

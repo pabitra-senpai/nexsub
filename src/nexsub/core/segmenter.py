@@ -76,8 +76,65 @@ def split_text(text: str, max_chars: int = 84) -> list[str]:
     return chunks
 
 
-def split_segment(segment: Segment, max_chars: int = 84) -> list[Segment]:
-    """Split one long cue, distributing its duration by character count."""
+def _split_words_by_limits(
+    text: str, max_chars: int, max_duration: float, start: float, duration: float
+) -> list[Segment]:
+    """Assign word-level timings and group words within both limits."""
+    words = text.split()
+    if not words:
+        return []
+    total_chars = sum(len(word) for word in words)
+    timed: list[tuple[float, float, str]] = []
+    elapsed = 0
+    for word in words:
+        word_start = start + duration * (elapsed / total_chars)
+        elapsed += len(word)
+        word_end = start + duration * (elapsed / total_chars)
+        timed.append((word_start, word_end, word))
+
+    # A single over-long word still has to respect max_chars.
+    expanded: list[tuple[float, float, str]] = []
+    for word_start, word_end, word in timed:
+        if len(word) > max_chars:
+            pieces = _hard_split(word, max_chars)
+            step = (word_end - word_start) / len(pieces)
+            for index, piece in enumerate(pieces):
+                expanded.append(
+                    (word_start + index * step, word_start + (index + 1) * step, piece)
+                )
+        else:
+            expanded.append((word_start, word_end, word))
+    timed = expanded
+
+    output: list[Segment] = []
+    chunk_start = timed[0][0]
+    chunk_end = timed[0][1]
+    chunk_text = timed[0][2]
+    for word_start, word_end, word in timed[1:]:
+        combined = f"{chunk_text} {word}"
+        if len(combined) <= max_chars and word_end - chunk_start <= max_duration:
+            chunk_text = combined
+            chunk_end = word_end
+            continue
+        output.append(Segment(chunk_start, min(chunk_end, chunk_start + max_duration), chunk_text))
+        chunk_start, chunk_end, chunk_text = word_start, word_end, word
+    output.append(Segment(chunk_start, min(chunk_end, chunk_start + max_duration), chunk_text))
+    return output
+
+
+def split_segment(
+    segment: Segment, max_chars: int = 84, max_duration: float | None = None
+) -> list[Segment]:
+    """Split one long cue, distributing its duration by character count.
+
+    When ``max_duration`` is supplied, timing is distributed at word level and
+    words are grouped so that no resulting cue exceeds either limit.
+    """
+    if max_duration is not None and max_duration > 0:
+        return _split_words_by_limits(
+            segment.text, max_chars, max_duration, segment.start, segment.duration
+        )
+
     pieces = split_text(segment.text, max_chars)
     if len(pieces) <= 1:
         return [Segment(segment.start, segment.end, segment.text)]
@@ -150,7 +207,7 @@ def normalize_segments(
 
     split: list[Segment] = []
     for segment in merged:
-        split.extend(split_segment(segment, config.max_chars))
+        split.extend(split_segment(segment, config.max_chars, config.max_duration))
 
     split = _repair_overlaps(split, config.min_duration)
     return [

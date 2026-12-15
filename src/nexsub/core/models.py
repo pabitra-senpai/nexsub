@@ -42,9 +42,15 @@ class Segment:
 
     def shifted(self, offset: float) -> Segment:
         """Return a copy moved by ``offset`` seconds (clamped at zero)."""
+        start = self.start + offset
+        end = self.end + offset
+        if start < 0:
+            shift = -start
+            start += shift
+            end += shift
         return Segment(
-            start=self.start + offset,
-            end=self.end + offset,
+            start=start,
+            end=max(start, end),
             text=self.text,
             id=self.id,
         )

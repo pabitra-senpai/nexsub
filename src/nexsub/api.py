@@ -160,11 +160,15 @@ def generate(
     burned: Path | None = None
     if burn:
         suffix = media_path.suffix or ".mp4"
+        burn_args = dict(burn_options or {})
+        # Subtitle files are overwritten on re-runs; the burned video should
+        # behave the same way so an identical command can be repeated.
+        burn_args.setdefault("overwrite", True)
         burned = burn_subtitles(
             media_path,
             files["srt"],
             target_dir / f"{media_path.stem}.burned{suffix}",
-            **(burn_options or {}),
+            **burn_args,
         )
 
     return GenerationResult(transcript=transcript, files=files, burned_video=burned)
