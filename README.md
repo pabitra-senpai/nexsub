@@ -1,4 +1,6 @@
-<h1 align="center">nexsub</h1>
+<p align="center">
+  <img src="assets/nexsub-logo.svg" alt="nexsub — subtitles from audio and video" width="720">
+</p>
 
 <p align="center">
   <strong>Subtitles from audio and video, powered by faster-whisper.</strong><br>
@@ -248,6 +250,23 @@ nexsub-ui
 
 Open <http://127.0.0.1:7860>, upload an audio or video file, choose the model,
 language, formats, and optional translation, then download the results.
+
+The page is laid out top to bottom:
+
+- a **banner** with the detected runtime, CUDA devices, and ffmpeg availability,
+- the **controls** on the left and the **results** on the right: an SRT preview,
+  a status line with cue counts and file sizes, **individual download links**
+  for every produced file, and a **ZIP button** that downloads all subtitle
+  files from the run in one click (the burned video stays a separate download —
+  re-zipping it would only duplicate a large, already-compressed file),
+- a **Guide** panel explaining what every control does, and an **Examples**
+  panel with recipes (Bengali subtitles, burn-in, transcripts, …) paired with
+  the equivalent CLI command — so first-time users can see what each option is
+  for without leaving the page.
+
+Downloads are staged in a private temporary folder before they are served, so
+links keep working when the output directory is relative, read-only, or behind
+a `--share` tunnel.
 
 ```bash
 # Expose on a server with basic auth
@@ -542,6 +561,7 @@ timestamps through the API (`nexsub.to_txt(transcript, timestamps=True)`).
 │       ├── base.py          # Engine interface + lazy registry
 │       └── faster_whisper.py
 ├── tests/                   # formats, segmentation, device, translation, burn, API
+├── assets/nexsub-logo.svg   # README / docs banner
 ├── notebooks/nexsub_colab.ipynb
 ├── examples/python_api.py
 ├── Dockerfile               # CPU
