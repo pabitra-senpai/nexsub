@@ -455,15 +455,6 @@ NEXSUB_RUNTIME=server nexsub-ui --host 0.0.0.0 --port 7860 --auth alice:change-m
 Put nginx, Caddy, or another reverse proxy in front for TLS. The CLI works
 unchanged over SSH, and `NEXSUB_OUTPUT_DIR` can point at a shared volume.
 
-### Hugging Face Spaces
-
-A free Gradio Space is the easiest public deployment: create a **Gradio SDK**
-Space and copy [`deploy/huggingface/app.py`](deploy/huggingface/app.py) and
-[`requirements.txt`](deploy/huggingface/requirements.txt) to its root. Set the
-`NEXSUB_UI_AUTH` secret for password protection. See
-[`deploy/huggingface/README.md`](deploy/huggingface/README.md) for the full
-walkthrough, Docker SDK variant, and GPU (including free ZeroGPU) options.
-
 ## How it works
 
 ```text
