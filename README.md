@@ -666,10 +666,10 @@ nexsub stands on excellent open-source work:
 
 ## Author
 
-Created and maintained by **[Pabitra Sen (@pabitra-senpai)](https://github.com/pabitra-senpai)**.
+Created and maintained by **[Pabitra (@pabitra-senpai)](https://github.com/pabitra-senpai)**.
 
 If nexsub saves you time, a ⭐ on the repository helps others find it.
 
 ## License
 
-[MIT](LICENSE) © 2026 Pabitra Sen
+[MIT](LICENSE) © 2026 Pabitra
