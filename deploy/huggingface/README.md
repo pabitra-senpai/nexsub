@@ -1,67 +1,83 @@
-# Hugging Face Spaces-এ nexsub (ফ্রি)
+# Deploy nexsub on Hugging Face Spaces (free)
 
-`nexsub` একটি Gradio অ্যাপ, তাই Hugging Face Spaces-এ সরাসরি চলে। নিচের ধাপগুলো অনুসরণ করুন।
+`nexsub` is a Gradio app, so it runs directly on Hugging Face Spaces. Follow the
+steps below.
 
-## ১. নতুন Space বানান
+## 1. Create a new Space
 
-1. https://huggingface.co/new-space
-2. **Owner**: আপনার account · **Space name**: যেকোনো নাম
-3. **Select the SDK**: `Gradio` · **Visibility**: Public বা Private
-4. **Create Space**
+1. Go to https://huggingface.co/new-space
+2. **Owner**: your account · **Space name**: any name you like
+3. **Select the SDK**: `Gradio` · **Visibility**: Public or Private
+4. Click **Create Space**
 
-## ২. ফাইল কপি করুন
+## 2. Add the files
 
-Space-এর **Files** ট্যাব → `Add file` → `Create a new file` দিয়ে root-এ এই দুটি ফাইল বানান:
+In the Space's **Files** tab, use `Add file` → `Create a new file` to add these
+two files at the root:
 
-- `requirements.txt` → এই ফোল্ডারের `requirements.txt`-এর কন্টেন্ট
-- `app.py` → এই ফোল্ডারের `app.py`-র কন্টেন্ট
+- `requirements.txt` — copy the contents of `requirements.txt` from this folder
+- `app.py` — copy the contents of `app.py` from this folder
 
-অথবা git দিয়ে:
+Or use git:
 
 ```bash
-git clone https://huggingface.co/spaces/<আপনার-id>/<space-name>
+git clone https://huggingface.co/spaces/<your-id>/<space-name>
 cp deploy/huggingface/app.py deploy/huggingface/requirements.txt <space-name>/
 cd <space-name>
 git add . && git commit -m "Deploy nexsub" && git push
 ```
 
-Space auto-build করে এবং কিছুক্ষণ পর URL-এ UI চলে আসে:
-`https://huggingface.co/spaces/<আপনার-id>/<space-name>`
+The Space builds automatically, and after a short while the UI is available at:
 
-## ৩. পাসওয়ার্ড protect (ঐচ্ছিক)
+`https://huggingface.co/spaces/<your-id>/<space-name>`
 
-Space Settings → **Repository secrets** → নতুন secret:
+## 3. Password protection (optional)
+
+In Space Settings → **Repository secrets**, add a new secret:
 
 | Name | Value |
 | --- | --- |
 | `NEXSUB_UI_AUTH` | `user:your-strong-password` |
 
-`app.py` সেটা পড়ে `nexsub.ui.parse_auth()` দিয়ে Gradio `auth`-এ দেয়। Secret না দিলে UI public থাকে।
+`app.py` reads it and passes it to Gradio's `auth` through
+`nexsub.ui.parse_auth()`. Without the secret, the UI stays public.
 
-## Docker SDK ব্যবহার করতে চাইলে
+## Using the Docker SDK instead
 
-Space তৈরির সময় SDK হিসেবে **Docker** বেছে নিন এবং এই তিনটি ফাইল root-এ রাখুন:
-`Dockerfile`, `requirements.txt`, `app.py`।
+Select **Docker** as the SDK when creating the Space, and place these three
+files at the root: `Dockerfile`, `requirements.txt`, and `app.py`.
 
-## GPU (ঐচ্ছিক)
+## GPU (optional)
 
-- **সবচেয়ে সহজ:** Space Settings → Hardware → একটি GPU (T4/A10G) বেছে নিন (paid)। কোনো কোড বদলাতে হবে না—faster-whisper নিজে CUDA খুঁজে নেয়।
-- **ফ্রি ZeroGPU (experimental):** Space-এ ZeroGPU enable করুন, তারপর `app_zerogpu.py`-র কন্টেন্ট `app.py`-তে কপি করুন। এটা `@spaces.GPU` দিয়ে `generate()` কে GPU-তে চালায়। GPU quota না থাকলে সাধারণ `app.py`-তে ফিরে যান।
-- CPU (free) মোডে `int8` quantization ব্যবহৃত হয়—ছোট ফাইলে কাজ করবে, দীর্ঘ ভিডিও ধীর হবে।
+- **Easiest:** In Space Settings → Hardware, select a GPU (T4/A10G; paid). No
+  code changes are needed — faster-whisper discovers CUDA automatically.
+- **Free ZeroGPU (experimental):** Enable ZeroGPU for the Space, then copy
+  `app_zerogpu.py` over `app.py`. It wraps `generate()` with `@spaces.GPU` so
+  inference runs on demand on a GPU. If there is no GPU quota, go back to the
+  plain `app.py`.
+- In free CPU mode, `int8` quantization is used — small files work fine, but
+  long videos are slow.
 
-## খেয়াল রাখার বিষয়
+## Things to keep in mind
 
-- প্রথম রানে Whisper মডেল Hugging Face ক্যাশে ডাউনলোড হয় (কয়েকশ MB)।
-- Free Space ৪৮ ঘণ্টা inactivity-এ ঘুমায়; পরের হিটে আবার চালু হয় (কোল্ড স্টার্ট)।
-- Output ফাইল Space-এর ভেতরে তৈরি হয়—UI থেকে ডাউনলোড করে নিন; দীর্ঘমেয়াদী storage-এর গ্যারান্টি নেই।
-- Translation (`nexsub[translate]`) ইন্টারনেটে টেক্সট পাঠায়—সensitive কনটেন্টে বন্ধ রাখুন।
+- The first run downloads the Whisper model into the Hugging Face cache
+  (a few hundred MB).
+- A free Space sleeps after 48 hours of inactivity; the next hit wakes it up
+  (cold start).
+- Output files are created inside the Space — download them from the UI;
+  long-term storage is not guaranteed.
+- Translation (`nexsub[translate]`) sends cue text over the internet — leave it
+  off for sensitive content.
 
-## সমস্যা হলে
+## Troubleshooting
 
-- Build failure-এ `requirements.txt`-এর git+ লাইন চেক করুন; প্রয়োজনে Space-এ `pip install --upgrade "nexsub[ui] @ git+..."` দিয়ে retry করুন।
-- UI না খুললে Log ট্যাব দেখুন; `NEXSUB_RUNTIME=server` প্রয়োজনে Space-এ Environment variable হিসেবে দিন।
-- Burn-in (`--burn` / UI checkbox)-এর জন্য Dockerfile-এ `ffmpeg` আছে কি না দেখুন (আছে)।
+- If the build fails, check the `git+` line in `requirements.txt`; if needed,
+  retry with `pip install --upgrade "nexsub[ui] @ git+..."` in the Space.
+- If the UI does not open, check the **Logs** tab; set `NEXSUB_RUNTIME=server`
+  as an environment variable in the Space if needed.
+- Burn-in (`--burn` / the UI checkbox) needs `ffmpeg`, which is installed in
+  the provided `Dockerfile`.
 
 ---
 
-মূল প্রজেক্ট: https://github.com/pabitra-senpai/nexsub
+Main project: https://github.com/pabitra-senpai/nexsub
