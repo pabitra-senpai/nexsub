@@ -128,11 +128,25 @@ def validate_upload(filename: str, size: int, max_bytes: int) -> tuple[str, str]
     return display, suffix
 
 
+def safe_subdir(value: str | None) -> Path:
+    """Validate an optional relative output folder inside a job directory."""
+    raw = (value or "").strip().replace("\\", "/")
+    if not raw:
+        return Path()
+    path = Path(raw)
+    if path.is_absolute() or any(part in {"..", "."} for part in path.parts):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Output folder must be a relative path without '..' segments",
+        )
+    return path
+
+
 def ensure_within(path: Path, directory: Path) -> Path:
     """Resolve ``path`` and guarantee it stays inside ``directory``."""
     resolved = path.resolve()
     root = directory.resolve()
-    if resolved.parent != root:
+    if not resolved.is_relative_to(root) or resolved == root:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
     if not resolved.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")

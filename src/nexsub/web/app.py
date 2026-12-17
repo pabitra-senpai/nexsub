@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from io import BytesIO
 from pathlib import Path
 from typing import Any
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import (
     APIRouter,
@@ -19,7 +21,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__, env
@@ -33,6 +35,7 @@ from .security import (
     ensure_within,
     issue_token,
     require_auth,
+    safe_subdir,
     validate_upload,
     websocket_authorized,
 )
@@ -71,6 +74,9 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
         initial_prompt: str = Form(""),  # noqa: B008
         device: str = Form("auto"),  # noqa: B008
         formats: str = Form(",".join(SUPPORTED_FORMATS)),  # noqa: B008
+        burn: bool = Form(False),  # noqa: B008
+        font_size: int | None = Form(None),  # noqa: B008
+        output_dir: str = Form(""),  # noqa: B008
     ) -> dict[str, str]:
         check_rate_limit(request)
         limit = config.max_upload_mb * 1024 * 1024
@@ -79,6 +85,7 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
 
         if task not in TASKS:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"task must be one of {TASKS}")
+        subdir = safe_subdir(output_dir)
         requested: list[str] = []
         for item in formats.split(","):
             item = item.strip()
@@ -102,6 +109,9 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
             "initial_prompt": (initial_prompt or "").strip() or None,
             "device": (device or "").strip() or config.default_device,
             "formats": requested,
+            "burn": burn,
+            "font_size": font_size,
+            "output_subdir": str(subdir),
         }
         if options["language"] == "auto":
             options["language"] = None
@@ -141,6 +151,20 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
         job = store.get(job_id)
         if job is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown job")
+        if format == "burned":
+            name = job.files.get("burned")
+            if not name:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "This job has no burned video")
+            path = ensure_within(job.output_dir / name, job.output_dir)
+            media_types = {
+                ".mp4": "video/mp4", ".mkv": "video/x-matroska", ".mov": "video/quicktime",
+                ".webm": "video/webm", ".avi": "video/x-msvideo",
+            }
+            return FileResponse(
+                path,
+                filename=Path(name).name,
+                media_type=media_types.get(path.suffix.lower(), "video/mp4"),
+            )
         try:
             fmt = normalise_format(format)
         except ValueError as exc:
@@ -156,6 +180,26 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
             "json": "application/json",
         }
         return FileResponse(path, filename=Path(name).name, media_type=media_types[fmt])
+
+    @router.get("/jobs/{job_id}/zip")
+    async def download_zip(job_id: str) -> Response:
+        """All subtitle/text files from a job in one ZIP (never the video)."""
+        job = store.get(job_id)
+        if job is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown job")
+        buffer = BytesIO()
+        with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
+            for name in job.files.values():
+                if name == job.files.get("burned"):
+                    continue
+                path = ensure_within(job.output_dir / name, job.output_dir)
+                archive.write(path, Path(name).name)
+        stem = Path(str(job.options.get("filename") or "subtitles")).stem
+        return Response(
+            buffer.getvalue(),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{stem}_subtitles.zip"'},
+        )
 
     @router.get("/info")
     async def info() -> dict[str, Any]:

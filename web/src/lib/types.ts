@@ -19,6 +19,7 @@ export interface Job {
   eta: number | null;
   segments: Segment[];
   files: Record<string, string>;
+  file_sizes: Record<string, number>;
   language: string | null;
   duration: number | null;
   error: string | null;
@@ -48,6 +49,7 @@ export interface JobEvent {
   segment?: Segment;
   segments?: Segment[];
   files?: Record<string, string>;
+  file_sizes?: Record<string, number>;
   language?: string | null;
   duration?: number | null;
   error?: string;
@@ -61,6 +63,9 @@ export interface JobOptions {
   vad_filter: boolean;
   initial_prompt: string;
   formats: string[];
+  burn: boolean;
+  font_size: string;
+  output_dir: string;
 }
 
 export interface HistoryEntry {

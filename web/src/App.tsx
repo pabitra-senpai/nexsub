@@ -5,7 +5,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { I18nProvider, useI18n } from "./i18n";
 import { ThemeProvider } from "./theme";
 import { useJob } from "./hooks/useJob";
-import { getInfo } from "./lib/api";
+import { getInfo, getJob } from "./lib/api";
 import { listJobs, removeJob, saveJob } from "./lib/history";
 import type { HistoryEntry, Job, JobOptions, ServerInfo } from "./lib/types";
 import { Landing } from "./pages/Landing";
@@ -30,6 +30,9 @@ function Studio() {
     vad_filter: true,
     initial_prompt: "",
     formats: ["srt", "vtt", "json", "txt"],
+    burn: false,
+    font_size: "",
+    output_dir: "",
   });
 
   useEffect(() => {
@@ -85,6 +88,9 @@ function Studio() {
     form.append("vad_filter", String(options.vad_filter));
     form.append("initial_prompt", options.initial_prompt);
     form.append("formats", options.formats.join(","));
+    form.append("burn", String(options.burn));
+    if (options.font_size.trim()) form.append("font_size", options.font_size.trim());
+    form.append("output_dir", options.output_dir);
     void start(form);
   };
 
@@ -133,8 +139,17 @@ function Studio() {
             <History
               entries={history}
               onOpen={(id) => {
-                void open(id);
-                setView("processing");
+                // Job files expire on the server (NEXSUB_WEB_JOB_TTL); drop
+                // stale history entries instead of showing an empty screen.
+                void getJob(id)
+                  .then(() => {
+                    void open(id);
+                    setView("processing");
+                  })
+                  .catch(() => {
+                    void removeJob(id).then(() => listJobs().then(setHistory));
+                    notify(t("history.expired"), "error");
+                  });
               }}
               onDelete={(id) => {
                 void removeJob(id).then(() => listJobs().then(setHistory));
