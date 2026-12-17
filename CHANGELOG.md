@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.5 — 2026-12-17
+
+- **Batched translation.** `translate_transcript()` now uses
+  `translator.translate_batch()` when available (deep-translator provides it),
+  sending up to 20 cues per request instead of one. Cues whose batched result
+  is missing or blank are retried individually, so the "keep the original text"
+  and "raise if every cue fails" behaviour is unchanged. Pass
+  `batch_size=1` to force the old per-cue path.
+- **Translated files are named after the target language.** A run with
+  `--translate bn` writes `talk.bn.srt` (and `.bn.vtt`, `.bn.json`, …) instead
+  of overwriting `talk.srt`; the burned video follows the same stem
+  (`talk.bn.burned.mp4`).
+- **Half precision on CPU is handled.** `--device cpu --compute-type float16`
+  (or `int8_float16`) now logs a clear warning and runs with `int8` instead of
+  failing inside CTranslate2; the warning also appears in transcript metadata
+  and the web UI.
+
 ## 0.1.4 — 2026-12-17
 
 - **Segmentation keeps full audio coverage.** `max_duration` now only limits

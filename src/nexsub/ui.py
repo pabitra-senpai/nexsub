@@ -184,7 +184,7 @@ _GUIDE_MD = """
 | **Model** | Accuracy vs. speed: `tiny`/`base` = fast drafts, `small` = balanced default, `medium`/`large-v3` = best accuracy, slower. |
 | **Language** | Language of the speech: `en`, `bn`, `hi`, … or `auto` to detect it automatically. |
 | **Task** | **Transcribe** writes subtitles in the same language. **Translate to English** uses Whisper's built-in translation (English output only). |
-| **Translate subtitles to** | Optional: translates every cue into another language (`bn`, `hi`, `en`, …) *without* shifting the timings. Needs the `translate` extra. |
+| **Translate subtitles to** | Optional: translates every cue into another language (`bn`, `hi`, `en`, …) *without* shifting the timings. Needs the `translate` extra. Translated files get a language suffix, e.g. `talk.bn.srt`. |
 | **Output formats** | Pick one or more of `srt`, `vtt`, `txt`, `json`. Several can be generated in a single run. |
 | **Burn subtitles** | Renders the subtitles into a copy of the video with ffmpeg (video inputs only; requires ffmpeg installed). |
 | **Output folder** | Where the files are written. Empty = `nexsub_outputs`, or whatever `NEXSUB_OUTPUT_DIR` points to. |

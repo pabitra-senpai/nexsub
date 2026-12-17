@@ -105,9 +105,9 @@ works out of the box; CUDA is used automatically when it is available.
 | --- | --- |
 | **Fast default engine** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) via CTranslate2, with a small engine interface for adding others. |
 | **Automatic device selection** | CUDA → GPU `float16`; otherwise CPU `int8` with a clear warning. Finds CUDA libraries from `nvidia-*-cu12` wheels and `/usr/local/cuda*`, and falls back to CPU instead of crashing when they are missing. Override with `--device` and `--compute-type`. |
-| **Readable cues** | Long segments are split at word boundaries with proportional timing; short fragments are merged. Overlaps and empty cues are repaired. |
+| **Readable cues** | Long segments are split at word boundaries with proportional timing; short fragments are merged. Overlaps and empty cues are repaired, and cues are never truncated, so no stretch of audio loses its subtitles. |
 | **Four formats** | SRT, WebVTT, TXT, and JSON, including detected language and duration metadata. |
-| **Optional translation** | Per-cue translation with `nexsub[translate]`; timing never shifts. |
+| **Optional translation** | Batched cue translation with `nexsub[translate]` (20 cues per request); timing never shifts. |
 | **Optional burn-in** | Render subtitles into an MP4/MKV with the system `ffmpeg`. |
 | **Three interfaces** | `nexsub`, `nexsub-ui`, and `import nexsub`. |
 | **Portable** | CPU and GPU Docker images, a thin Colab notebook, and CI on Python 3.10–3.13. |
@@ -143,7 +143,7 @@ python -m pip install "nexsub[ui,translate] @ git+https://github.com/pabitra-sen
 | Extra | Adds | Entry point / module |
 | --- | --- | --- |
 | `ui` | Gradio web interface | `nexsub-ui` |
-| `translate` | Per-cue translation via deep-translator | `nexsub.core.translate` |
+| `translate` | Batched cue translation via deep-translator | `nexsub.core.translate` |
 | `dev` | pytest, pytest-cov, ruff, build | development only |
 
 ### From a clone
@@ -194,7 +194,7 @@ nexsub transcribe interview.m4a --model medium --language en
 # Skip voice activity detection and give the model a hint
 nexsub transcribe panel.mp4 --no-vad --initial-prompt "Nexsub, CTranslate2, ffmpeg"
 
-# Translate cues to Bengali (needs nexsub[translate])
+# Translate cues to Bengali into talk.bn.srt (needs nexsub[translate])
 nexsub transcribe talk.mp4 --translate bn
 
 # Burn subtitles into a copy of the video (needs ffmpeg)
@@ -216,7 +216,7 @@ progress and `-v` for debug logging.
 | `--language` | auto | ISO-639-1 code (`en`, `bn`, `hi`, …), or `auto` |
 | `--task` | `transcribe` | `transcribe`, or Whisper's `translate` (English output only) |
 | `--device` | `auto` | `auto`, `cpu`, or `cuda` |
-| `--compute-type` | `auto` | `int8`, `float16`, `float32`, … (auto: `float16` on CUDA, `int8` on CPU) |
+| `--compute-type` | `auto` | `int8`, `float16`, `float32`, … (auto: `float16` on CUDA, `int8` on CPU; `float16`/`int8_float16` fall back to `int8` on CPU with a warning) |
 | `--beam-size` | `5` | Beam search width |
 | `--no-vad` | off | Disable voice activity detection |
 | `--initial-prompt` | – | Hint text for names and terminology |
@@ -225,7 +225,7 @@ progress and `-v` for debug logging.
 | `--no-merge` | off | Keep short adjacent cues separate |
 | `-f, --format` | `srt` | Comma-separated: `srt`, `vtt`, `txt`, `json` |
 | `-o, --output-dir` | input's folder | Where subtitle files are written |
-| `--translate LANG` | off | Translate cues after transcription |
+| `--translate LANG` | off | Translate cues after transcription; files get a `.LANG` suffix (`talk.bn.srt`) |
 | `--burn` | off | Burn an SRT into the input video |
 | `--font-size` | ffmpeg default | Burn-in font size |
 | `-q` / `-v` | off | Quiet progress / debug logging |

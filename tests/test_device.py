@@ -53,3 +53,15 @@ def test_gpu_alias(monkeypatch):
 def test_invalid_device_raises():
     with pytest.raises(ValueError, match="Unsupported device"):
         device.resolve_device("tpu", "auto")
+
+
+@pytest.mark.parametrize("precision", ["float16", "int8_float16"])
+def test_half_precision_on_cpu_falls_back_to_int8(monkeypatch, caplog, precision):
+    monkeypatch.setattr(device, "detect_cuda_devices", lambda: 1)
+    with caplog.at_level(logging.WARNING):
+        selection = device.resolve_device("cpu", precision)
+    assert selection.device == "cpu"
+    assert selection.compute_type == "int8"
+    assert selection.warning is not None
+    assert precision in selection.warning
+    assert "int8" in caplog.text

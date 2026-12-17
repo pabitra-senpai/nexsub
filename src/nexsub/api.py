@@ -16,6 +16,7 @@ Or run the whole pipeline (transcribe, optionally translate, write, burn)::
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -96,6 +97,11 @@ def transcribe(
         engine_options=options_for_engine,
         on_progress=on_progress,
     )
+
+
+def _language_tag(target: str) -> str:
+    """Filesystem-safe tag for a language code (``bn``, ``zh-cn``, ...)."""
+    return re.sub(r"[^a-z0-9]+", "-", str(target).strip().lower()).strip("-")
 
 
 def _normalise_formats(formats: str | Iterable[str]) -> list[str]:
@@ -185,9 +191,17 @@ def generate(
     target_dir = Path(output_dir).expanduser() if output_dir else env.default_output_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
 
+    # A translated run gets a language suffix (talk.bn.srt) so it never
+    # overwrites the subtitles in the language that was spoken.
+    stem = media_path.stem
+    if translate_to:
+        tag = _language_tag(translate_to)
+        if tag:
+            stem = f"{stem}.{tag}"
+
     files: dict[str, Path] = {}
     for fmt in requested:
-        files[fmt] = write(transcript, target_dir / f"{media_path.stem}.{fmt}", fmt)
+        files[fmt] = write(transcript, target_dir / f"{stem}.{fmt}", fmt)
 
     burned: Path | None = None
     if burn:
@@ -199,7 +213,7 @@ def generate(
         burned = burn_subtitles(
             media_path,
             files["srt"],
-            target_dir / f"{media_path.stem}.burned{suffix}",
+            target_dir / f"{stem}.burned{suffix}",
             **burn_args,
         )
 

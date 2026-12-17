@@ -1,18 +1,22 @@
-"""Optional per-cue translation that preserves subtitle timing.
+"""Optional translation that preserves subtitle timing.
 
-The ``translate`` extra installs ``deep-translator``. Translation is done one
-cue at a time so start/end times never shift, at the cost of more requests for
-very long files.
+The ``translate`` extra installs ``deep-translator``. Cues are translated in
+batches when the translator supports ``translate_batch`` (deep-translator
+does), which keeps the request count low for long files. Start and end times
+are never touched: translated text replaces the cue text in place.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from typing import Any, Protocol
 
 from .models import Segment, Transcript
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_BATCH_SIZE = 20
 
 
 class Translator(Protocol):
@@ -37,6 +41,29 @@ def translate_text(text: str, target: str, *, source: str = "auto") -> str:
     return _google_translator(source or "auto", target).translate(text) or text
 
 
+def _chunks(items: list[tuple[int, str]], size: int) -> Iterator[list[tuple[int, str]]]:
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+def _try_batch(batch: Any, texts: list[str], retries: int) -> list[str] | None:
+    """Call ``batch(texts)`` up to ``retries + 1`` times; ``None`` on failure."""
+    for _ in range(retries + 1):
+        try:
+            candidate = batch(texts)
+        except Exception as exc:  # network errors from the provider
+            logger.debug("Batch translation failed: %s", exc)
+            continue
+        if isinstance(candidate, (list, tuple)) and len(candidate) == len(texts):
+            return [item.strip() if isinstance(item, str) else "" for item in candidate]
+        logger.debug(
+            "Batch translation returned %r for %s texts; retrying cue by cue.",
+            candidate,
+            len(texts),
+        )
+    return None
+
+
 def translate_transcript(
     transcript: Transcript,
     target: str,
@@ -45,12 +72,16 @@ def translate_transcript(
     translator: Translator | None = None,
     on_progress: Any | None = None,
     retries: int = 1,
+    batch_size: int = DEFAULT_BATCH_SIZE,
 ) -> Transcript:
     """Translate every cue in ``transcript`` without changing cue timing.
 
     ``translator`` can be any object with a ``translate(text)`` method, which
-    keeps the function testable without network access. Cues that fail after
-    ``retries`` attempts are kept in their original language and logged.
+    keeps the function testable without network access. When it also exposes
+    ``translate_batch(texts)``, cues are sent ``batch_size`` at a time and any
+    cue whose batched result is missing or blank is retried on its own. Cues
+    that still fail after ``retries`` attempts keep their original text and
+    are logged.
     """
     target = (target or "").strip()
     if not target:
@@ -58,41 +89,65 @@ def translate_transcript(
     if translator is None:
         translator = _google_translator(source or "auto", target)
 
-    segments: list[Segment] = []
+    texts = [segment.text for segment in transcript.segments]
+    translated = list(texts)
+    pending = [(index, text) for index, text in enumerate(texts) if text]
+    total = len(pending)
+    resolved: set[int] = set()
     failures = 0
-    attempts = 0
-    total = len(transcript.segments)
-    for index, segment in enumerate(transcript.segments):
-        translated = segment.text
-        if segment.text:
-            attempts += 1
-            last_error: object = "translator returned empty text"
-            for attempt in range(retries + 1):
-                try:
-                    candidate = translator.translate(segment.text)
-                    if candidate and candidate.strip():
-                        translated = candidate.strip()
-                        break
-                    last_error = "translator returned empty text"
-                except Exception as exc:  # network errors from the provider
-                    last_error = exc
-                if attempt >= retries:
-                    failures += 1
-                    logger.warning(
-                        "Translation failed for cue %s (%s); keeping original text.",
-                        index + 1,
-                        last_error,
-                    )
-        segments.append(Segment(segment.start, segment.end, translated, id=segment.id))
 
+    def report(finished: int) -> None:
         if on_progress is not None and total:
-            on_progress((index + 1) / total, f"Translated {index + 1}/{total} cues")
+            on_progress(finished / total, f"Translated {finished}/{total} cues")
 
-    if attempts and failures == attempts:
+    # Batched requests first; anything the batch cannot deliver falls back to
+    # per-cue translation below, which also covers translators without batching.
+    batch = getattr(translator, "translate_batch", None)
+    if callable(batch) and total > 1 and batch_size > 1:
+        for chunk in _chunks(pending, max(1, int(batch_size))):
+            results = _try_batch(batch, [text for _, text in chunk], retries)
+            if results is None:
+                continue
+            for (index, _), item in zip(chunk, results, strict=True):
+                if item:
+                    translated[index] = item
+                    resolved.add(index)
+            report(len(resolved))
+
+    for index, text in pending:
+        if index in resolved:
+            continue
+        last_error: object = "translator returned empty text"
+        for _ in range(retries + 1):
+            try:
+                candidate = translator.translate(text)
+            except Exception as exc:  # network errors from the provider
+                last_error = exc
+                continue
+            if candidate and candidate.strip():
+                translated[index] = candidate.strip()
+                resolved.add(index)
+                break
+            last_error = "translator returned empty text"
+        if index not in resolved:
+            failures += 1
+            logger.warning(
+                "Translation failed for cue %s (%s); keeping original text.",
+                index + 1,
+                last_error,
+            )
+        report(len(resolved) + failures)
+
+    if total and failures == total:
         raise RuntimeError(
             "Translation failed for every cue. Check your network connection or "
             "try again with a different target language."
         )
+
+    segments = [
+        Segment(segment.start, segment.end, translated[index], id=segment.id)
+        for index, segment in enumerate(transcript.segments)
+    ]
 
     metadata = dict(transcript.metadata)
     metadata["translated_from"] = transcript.language or source or "auto"

@@ -68,3 +68,76 @@ def test_all_failures_raise():
     with pytest.raises(RuntimeError, match="every cue"):
         translate_transcript(transcript, "bn", translator=broken, retries=0)
     assert broken.calls == 2
+
+
+class BatchTranslator:
+    def __init__(self) -> None:
+        self.calls = 0
+        self.batch_sizes: list[int] = []
+
+    def translate(self, text: str) -> str:
+        self.calls += 1
+        return text.upper()
+
+    def translate_batch(self, texts: list[str]) -> list[str]:
+        self.batch_sizes.append(len(texts))
+        return [text.upper() for text in texts]
+
+
+class PartialBatchTranslator(BatchTranslator):
+    def translate_batch(self, texts: list[str]) -> list[str]:
+        self.batch_sizes.append(len(texts))
+        return ["" if text == "bad" else text.upper() for text in texts]
+
+
+class BrokenBatchTranslator(BatchTranslator):
+    def translate_batch(self, texts: list[str]) -> list[str]:
+        self.batch_sizes.append(len(texts))
+        raise RuntimeError("429 Too Many Requests")
+
+
+class BrokenBatchOnlyTranslator(BrokenBatchTranslator):
+    def translate(self, text: str) -> str:
+        self.calls += 1
+        raise RuntimeError("network down")
+
+
+def _cues(count: int) -> Transcript:
+    return Transcript(
+        segments=[Segment(index, index + 1, f"cue {index}") for index in range(count)],
+        language="en",
+    )
+
+
+def test_batches_are_used_when_the_translator_supports_them():
+    translator = BatchTranslator()
+    result = translate_transcript(_cues(25), "bn", translator=translator, batch_size=10)
+    assert translator.batch_sizes == [10, 10, 5]
+    assert translator.calls == 0
+    assert [segment.text for segment in result] == [f"CUE {index}" for index in range(25)]
+
+
+def test_blank_batch_result_is_retried_per_cue():
+    translator = PartialBatchTranslator()
+    transcript = Transcript(
+        segments=[Segment(0, 1, "bad"), Segment(1, 2, "good")], language="en"
+    )
+    result = translate_transcript(transcript, "bn", translator=translator)
+    assert [segment.text for segment in result] == ["BAD", "GOOD"]
+    assert translator.batch_sizes == [2]
+    assert translator.calls == 1
+
+
+def test_failed_batch_falls_back_to_per_cue_translation():
+    translator = BrokenBatchTranslator()
+    result = translate_transcript(_cues(2), "bn", translator=translator, retries=0)
+    assert [segment.text for segment in result] == ["CUE 0", "CUE 1"]
+    assert translator.batch_sizes == [2]
+    assert translator.calls == 2
+
+
+def test_every_cue_failing_still_raises_with_batching():
+    translator = BrokenBatchOnlyTranslator()
+    with pytest.raises(RuntimeError, match="every cue"):
+        translate_transcript(_cues(2), "bn", translator=translator, retries=0)
+    assert translator.batch_sizes == [2]

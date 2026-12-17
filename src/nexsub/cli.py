@@ -132,7 +132,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--translate",
         metavar="LANG",
         default=None,
-        help="translate cues to LANG after transcription (needs nexsub[translate])",
+        help=(
+            "translate cues to LANG after transcription (needs nexsub[translate]); "
+            "files get a .LANG suffix"
+        ),
     )
     transcribe.add_argument(
         "--burn",

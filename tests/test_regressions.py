@@ -225,3 +225,51 @@ def test_injected_engine_ignores_model_options_with_a_warning(tmp_path: Path, ca
     with caplog.at_level(logging.WARNING, logger="nexsub.api"):
         api.transcribe(media, engine=FakeEngine())
     assert caplog.text == ""
+
+
+def test_translated_outputs_use_a_language_suffix(tmp_path: Path, monkeypatch):
+    media = tmp_path / "talk.mp4"
+    media.write_bytes(b"")
+    monkeypatch.setattr(
+        api,
+        "transcribe",
+        lambda *args, **kwargs: Transcript([Segment(0, 1, "hi")], language="en", duration=1.0),
+    )
+    monkeypatch.setattr(
+        api,
+        "translate_transcript",
+        lambda transcript, target, **kwargs: transcript,
+    )
+
+    result = api.generate(
+        media,
+        output_dir=tmp_path / "subs",
+        formats="srt,vtt",
+        translate_to="BN",
+    )
+
+    assert {path.name for path in result.files.values()} == {"talk.bn.srt", "talk.bn.vtt"}
+
+
+def test_language_suffix_is_sanitised(tmp_path: Path, monkeypatch):
+    media = tmp_path / "talk.mp4"
+    media.write_bytes(b"")
+    monkeypatch.setattr(
+        api,
+        "transcribe",
+        lambda *args, **kwargs: Transcript([Segment(0, 1, "hi")], language="en", duration=1.0),
+    )
+    monkeypatch.setattr(
+        api,
+        "translate_transcript",
+        lambda transcript, target, **kwargs: transcript,
+    )
+
+    result = api.generate(
+        media,
+        output_dir=tmp_path / "subs",
+        translate_to="../zh CN",
+    )
+
+    assert result.files["srt"].name == "talk.zh-cn.srt"
+    assert result.files["srt"].parent == tmp_path / "subs"

@@ -39,6 +39,9 @@ _CUDA_ERROR_MARKERS = (
     "cuda failed",
 )
 
+# Half precision needs a CUDA GPU; CTranslate2 refuses these on the CPU.
+_FP16_COMPUTE_TYPES = ("float16", "int8_float16")
+
 _configured: dict[str, list[str]] | None = None
 
 
@@ -227,6 +230,15 @@ def resolve_device(
 
     if precision == "auto":
         precision = "float16" if resolved == "cuda" else "int8"
+
+    if resolved == "cpu" and precision in _FP16_COMPUTE_TYPES:
+        message = (
+            f"compute_type {precision!r} needs a CUDA GPU, so int8 will be used on "
+            "the CPU. Pass --device cuda, or pick int8, int8_float32, float32, or "
+            "bfloat16 for CPU runs."
+        )
+        precision = "int8"
+        warning = f"{warning} {message}" if warning else message
 
     if warning:
         logger.warning(warning)
