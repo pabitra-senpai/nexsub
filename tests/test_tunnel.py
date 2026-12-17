@@ -24,6 +24,29 @@ def test_ignores_unrelated_lines() -> None:
     assert tunnel.parse_tunnel_url("") is None
 
 
+def test_download_url_has_no_double_prefix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_retrieve(url: str, filename: str) -> None:
+        seen["url"] = url
+        Path(filename).write_bytes(b"binary")
+
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tunnel, "_cache_path", lambda: tmp_path / "cloudflared")
+    monkeypatch.setattr(tunnel.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(tunnel.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(tunnel.urllib.request, "urlretrieve", fake_retrieve)
+
+    path = tunnel.find_or_download()
+    assert seen["url"] == (
+        "https://github.com/cloudflare/cloudflared/releases/latest/download/"
+        "cloudflared-linux-amd64"
+    )
+    assert path.name == "cloudflared"
+
+
 def test_asset_name_for_common_platforms(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tunnel.platform, "system", lambda: "Linux")
     monkeypatch.setattr(tunnel.platform, "machine", lambda: "x86_64")
@@ -31,7 +54,7 @@ def test_asset_name_for_common_platforms(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(tunnel.platform, "machine", lambda: "aarch64")
     assert tunnel._asset_name() == "cloudflared-linux-arm64"
     monkeypatch.setattr(tunnel.platform, "system", lambda: "Darwin")
-    assert tunnel._asset_name() == "cloudflared-darwin-arm64"
+    assert tunnel._asset_name() == "cloudflared-darwin-arm64.tgz"
     monkeypatch.setattr(tunnel.platform, "machine", lambda: "mips")
     with pytest.raises(tunnel.TunnelError, match="No cloudflared build"):
         tunnel._asset_name()

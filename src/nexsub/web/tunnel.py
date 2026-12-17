@@ -10,12 +10,15 @@ import stat
 import subprocess
 import sys
 import threading
+import tarfile
 import urllib.request
 from concurrent.futures import Future
 from pathlib import Path
 
 _URL_PATTERN = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
-_RELEASE_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-{asset}"
+_RELEASE_URL = (
+    "https://github.com/cloudflare/cloudflared/releases/latest/download/{asset}"
+)
 
 
 def parse_tunnel_url(line: str) -> str | None:
@@ -43,7 +46,7 @@ def _asset_name() -> str:
     if system == "linux":
         return f"cloudflared-linux-{arch}"
     if system == "darwin":
-        return f"cloudflared-darwin-{arch}"
+        return f"cloudflared-darwin-{arch}.tgz"
     if system == "windows":
         return "cloudflared-windows-amd64.exe"
     raise TunnelError(f"Unsupported platform {system}; install cloudflared manually")
@@ -68,7 +71,20 @@ def find_or_download() -> Path:
     print(f"nexsub-web: downloading cloudflared from {url}", file=sys.stderr, flush=True)
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(url, target)
+        if asset.endswith(".tgz"):
+            # macOS releases ship as a tarball containing the binary.
+            archive = target.parent / "cloudflared.tgz"
+            urllib.request.urlretrieve(url, archive)
+            with tarfile.open(archive) as bundle:
+                member = next(item for item in bundle.getmembers() if item.name.endswith("cloudflared"))
+                source = bundle.extractfile(member)
+                if source is None:
+                    raise TunnelError("cloudflared archive is missing its binary")
+                with target.open("wb") as handle:
+                    shutil.copyfileobj(source, handle)
+            archive.unlink(missing_ok=True)
+        else:
+            urllib.request.urlretrieve(url, target)
         target.chmod(target.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     except Exception as exc:  # network, proxy or permission failure
         raise TunnelError(
