@@ -1,7 +1,6 @@
 # GPU image: CUDA 12 runtime + built web frontend.
 # Requires the NVIDIA Container Toolkit on the host:
-#   docker run --gpus all -p 8000:8000 -v nexsub-data:/data --entrypoint nexsub-web \
-#     nexsub:gpu --host 0.0.0.0 --port 8000 --no-browser
+#   docker run --gpus all -p 8000:8000 -v nexsub-data:/data nexsub:gpu
 FROM node:22-alpine AS frontend
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
@@ -28,7 +27,7 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE CHANGELOG.md ./
 COPY src ./src
 COPY --from=frontend /src/nexsub/web/static ./src/nexsub/web/static
-RUN pip3 install ".[ui,web]"
+RUN pip3 install ".[web]"
 
 RUN useradd --create-home --uid 1000 nexsub \
     && mkdir -p /data \
@@ -36,6 +35,6 @@ RUN useradd --create-home --uid 1000 nexsub \
 USER nexsub
 
 VOLUME ["/data"]
-EXPOSE 7860 8000
+EXPOSE 8000
 
-ENTRYPOINT ["nexsub-ui", "--host", "0.0.0.0", "--port", "7860", "--no-browser"]
+ENTRYPOINT ["nexsub-web", "--host", "0.0.0.0", "--port", "8000", "--no-browser"]

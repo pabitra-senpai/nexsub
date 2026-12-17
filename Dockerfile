@@ -1,7 +1,5 @@
-# Multi-stage CPU image: builds the web frontend, then runs the Python runtime.
-# Default entry point stays the Gradio UI; override to run the web UI, e.g.
-#   docker run --rm -p 8000:8000 -v nexsub-data:/data --entrypoint nexsub-web \
-#     nexsub --host 0.0.0.0 --port 8000 --no-browser
+# CPU image: CPU int8 transcription with the premium web UI.
+# Override with `--entrypoint nexsub` to use the CLI.
 FROM node:22-alpine AS frontend
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
@@ -24,7 +22,7 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE CHANGELOG.md ./
 COPY src ./src
 COPY --from=frontend /src/nexsub/web/static ./src/nexsub/web/static
-RUN pip install ".[ui,web]"
+RUN pip install ".[web]"
 
 RUN useradd --create-home --uid 1000 nexsub \
     && mkdir -p /data \
@@ -32,6 +30,6 @@ RUN useradd --create-home --uid 1000 nexsub \
 USER nexsub
 
 VOLUME ["/data"]
-EXPOSE 7860 8000
+EXPOSE 8000
 
-ENTRYPOINT ["nexsub-ui", "--host", "0.0.0.0", "--port", "7860", "--no-browser"]
+ENTRYPOINT ["nexsub-web", "--host", "0.0.0.0", "--port", "8000", "--no-browser"]
