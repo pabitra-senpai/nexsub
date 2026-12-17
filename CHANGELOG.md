@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 — 2026-12-17
+
+- **Feature parity with the removed Gradio UI.** The web studio now supports
+  burn-in (with font size), a relative output folder, per-file sizes and a
+  one-click ZIP download of all subtitle files; the burned video downloads
+  separately via `?format=burned`.
+- Guide and Examples panels added to the landing page (EN/BN).
+- Output-folder paths are validated against traversal; downloads are resolved
+  with `is_relative_to` so nested job outputs remain contained.
+
 ## 0.2.0 — 2026-12-17
 
 - **Gradio removed.** The `ui` extra, `nexsub-ui` entry point, `src/nexsub/ui.py`

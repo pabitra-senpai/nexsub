@@ -270,6 +270,14 @@ Upload a file, watch cues appear as the engine produces them, then click any
 line to seek in the player, edit text or timestamps inline, and export edited
 SRT/VTT/JSON/TXT. Recent jobs are kept in the browser's IndexedDB.
 
+**Advanced settings** (the collapsible panel) now cover the rest of what the old
+Gradio page offered: model, language, Whisper task, per-cue translation, VAD,
+an initial prompt, output formats, **burn-in** (with font size, video inputs,
+needs `ffmpeg`), and a **relative output folder** inside the job. Produced files
+are listed with their sizes; the result and editor screens also offer a one-click
+**ZIP** of every subtitle file (the burned video is a separate download).
+A **Guide** and an **Examples** panel explain the controls and common recipes.
+
 > Visual previews (SVG, not captured screenshots):
 > [studio](assets/screenshots/studio.svg) · [editor](assets/screenshots/editor.svg).
 > Replace them with real captures from a running instance when convenient.
@@ -304,7 +312,8 @@ deployment, put TLS and a reverse proxy in front.
 | `POST /api/jobs` | multipart upload + options → `job_id` |
 | `GET /api/jobs/{id}` | status, progress, cues, files |
 | `WS /ws/jobs/{id}` | live progress and streamed cues |
-| `GET /api/jobs/{id}/download?format=srt\|vtt\|json\|txt` | subtitle download |
+| `GET /api/jobs/{id}/download?format=srt\|vtt\|json\|txt\|burned` | subtitle or burned-video download |
+| `GET /api/jobs/{id}/zip` | ZIP of all subtitle files (video excluded) |
 | `GET /api/jobs/{id}/media` | the uploaded media for the editor player |
 | `GET /api/info` | version, models, device, limits |
 | `POST /api/auth/token` | short-lived WebSocket token (Basic protected) |
