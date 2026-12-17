@@ -15,6 +15,9 @@ htmlcov
 notebooks
 tests
 examples
+web/node_modules
+web/dist
+src/nexsub/web/static.check
 outputs
 nexsub_outputs
 *.mp3
