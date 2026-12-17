@@ -314,8 +314,9 @@ Upload a file, watch cues appear as the engine produces them, then click any
 line to seek in the player, edit text or timestamps inline, and export edited
 SRT/VTT/JSON/TXT. Recent jobs are kept in the browser's IndexedDB.
 
-> Screenshots: `assets/screenshots/studio.png` (upload), `editor.png` (editor)
-> — placeholders, to be captured from a running instance.
+> Visual previews (SVG, not captured screenshots):
+> [studio](assets/screenshots/studio.svg) · [editor](assets/screenshots/editor.svg).
+> Replace them with real captures from a running instance when convenient.
 
 **Why the bundle is committed.** `pip install "nexsub[web] @ git+https://…"`
 never runs npm, so `src/nexsub/web/static/` contains the prebuilt frontend.

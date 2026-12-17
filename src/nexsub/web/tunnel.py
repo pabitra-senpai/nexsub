@@ -18,6 +18,12 @@ _URL_PATTERN = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
 _RELEASE_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-{asset}"
 
 
+def parse_tunnel_url(line: str) -> str | None:
+    """Return the quick-tunnel URL printed by cloudflared, if present."""
+    match = _URL_PATTERN.search(line)
+    return match.group(0) if match else None
+
+
 class TunnelError(RuntimeError):
     pass
 
@@ -105,9 +111,9 @@ def start(host: str, port: int, *, timeout: float = 45.0) -> TunnelHandle:
         try:
             for line in process.stdout:
                 if not url.done():
-                    match = _URL_PATTERN.search(line)
-                    if match:
-                        url.set_result(match.group(0))
+                    found = parse_tunnel_url(line)
+                    if found:
+                        url.set_result(found)
         finally:
             if not url.done():
                 url.set_exception(TunnelError("cloudflared exited before printing a URL"))
