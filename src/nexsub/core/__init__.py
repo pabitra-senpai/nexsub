@@ -7,7 +7,6 @@ Import from the submodules directly, or use the higher-level API in
 from __future__ import annotations
 
 __all__ = [
-    "auth",
     "models",
     "formats",
     "segmenter",

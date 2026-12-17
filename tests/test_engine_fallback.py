@@ -14,7 +14,6 @@ import pytest
 
 from nexsub.core.device import DeviceSelection
 from nexsub.engines import faster_whisper as fw
-from nexsub.engines.base import TranscribeOptions
 
 
 def _fake_whisper(model_factory):
@@ -102,27 +101,3 @@ def test_cpu_selection_skips_cuda_library_setup(monkeypatch):
     assert calls == []
     assert engine.device == "cpu"
     assert engine._model.options["device"] == "cpu"
-
-
-def test_on_segment_is_called_for_every_raw_segment(monkeypatch, tmp_path):
-    class WhisperModel:
-        def __init__(self, model_size, **options):
-            pass
-
-        def transcribe(self, media, **kwargs):
-            raw = types.SimpleNamespace(start=0.0, end=1.0, text="live")
-            info = types.SimpleNamespace(duration=1.0, language="en", language_probability=0.9)
-            return iter([raw]), info
-
-    monkeypatch.setitem(sys.modules, "faster_whisper", _fake_whisper(WhisperModel))
-    monkeypatch.setattr(
-        fw,
-        "resolve_device",
-        lambda device="auto", compute="auto": DeviceSelection("cpu", "int8", 0),
-    )
-    engine = fw.FasterWhisperEngine("tiny")
-    options = TranscribeOptions()
-    seen: list = []
-    options.on_segment = seen.append
-    engine.transcribe(tmp_path / "clip.wav", options)
-    assert [segment.text for segment in seen] == ["live"]

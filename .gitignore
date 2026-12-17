@@ -49,10 +49,5 @@ secrets/
 .DS_Store
 Thumbs.db
 
-# Frontend build inputs (the built bundle in src/nexsub/web/static is committed)
-web/node_modules/
-web/dist/
-src/nexsub/web/static.check/
-
 # Notebook scratch
 .ipynb_checkpoints/

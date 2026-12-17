@@ -25,35 +25,23 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,web]"
+          pip install -e ".[dev]"
       - name: Lint
         run: ruff check .
       - name: Test
         run: pytest
 
-  frontend:
-    name: Frontend (build + tests)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Install
-        run: npm ci
-      - name: Unit tests
-        run: npm test
-      - name: Bundle is committed and up to date
-        run: npm run check-bundle
-
   extras:
-    name: Extras (translate)
+    name: Extras (Gradio ${{ matrix.gradio }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - gradio: "5.x"
+            spec: "gradio>=5,<6"
+          - gradio: "6.x"
+            spec: "gradio>=6,<7"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -63,10 +51,10 @@ jobs:
       - name: Install all extras
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[translate,web,dev]"
+          pip install -e ".[ui,translate,dev]" "${{ matrix.spec }}"
       - name: Import translation dependencies
         run: python -c "import deep_translator"
-      - name: Test with optional extras
+      - name: Test UI with optional extras
         run: pytest
 
   package:
@@ -83,15 +71,6 @@ jobs:
           python -m pip install --upgrade pip build twine
           python -m build
           twine check dist/*
-          python - <<'PY'
-          import glob
-          import zipfile
-
-          wheel = glob.glob("dist/*.whl")[0]
-          names = zipfile.ZipFile(wheel).namelist()
-          assert "nexsub/web/static/index.html" in names, "web bundle missing from wheel"
-          print("web bundle present in wheel")
-          PY
 
   docker:
     name: Build CPU Docker image
