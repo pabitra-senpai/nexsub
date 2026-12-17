@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.7 — 2026-12-17
+
+- **Colab fix for `nexsub-web --share`:** the server now runs in a background
+  thread with its own event loop, so the notebook cell returns immediately and
+  prints the Cloudflare URL instead of blocking or failing inside Colab's
+  already-running loop. The tunnel handle is kept alive for the kernel's
+  lifetime. The web notebook states clearly that it is not the Gradio notebook.
+- Tests for Colab CLI launch and share-tunnel URL parsing.
+
 ## 0.1.6 — 2026-12-17
 
 - **New premium web UI (`nexsub-web`).** FastAPI + uvicorn backend with a job

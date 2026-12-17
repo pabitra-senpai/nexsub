@@ -5,10 +5,14 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import threading
 import webbrowser
 
 from .. import __version__, env
 from .config import configure
+
+# Keep the tunnel process alive after a notebook cell returns.
+_active_tunnel: object | None = None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,6 +32,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser window")
     parser.add_argument("--version", action="version", version=f"nexsub-web {__version__}")
     return parser
+
+
+def _serve(app: object, host: str, port: int) -> None:
+    """Run uvicorn in a fresh event loop (safe from a notebook cell)."""
+    import uvicorn
+
+    uvicorn.run(app, host=host, port=port, log_level="info")
+
+
+def _launch_colab(app: object, host: str, port: int) -> None:
+    """Serve in a daemon thread so the notebook cell returns immediately.
+
+    uvicorn cannot run inside Colab's already-running asyncio loop; a thread
+    with its own loop is reliable and leaves the notebook responsive.
+    """
+    thread = threading.Thread(
+        target=_serve, args=(app, host, port), name="nexsub-web-server", daemon=True
+    )
+    thread.start()
+    print("nexsub-web is running in the background (this cell will not block).", flush=True)
+    print("It stops when this Colab kernel is restarted.", flush=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,26 +91,25 @@ def main(argv: list[str] | None = None) -> int:
     from . import tunnel
 
     handle: tunnel.TunnelHandle | None = None
+    global _active_tunnel
     try:
         if args.share:
             handle = tunnel.start(host, args.port)
+            _active_tunnel = handle  # keep the tunnel process alive in a notebook
             print(f"nexsub-web public URL: {handle.url}", flush=True)
         local_url = f"http://127.0.0.1:{args.port}"
         print(f"nexsub-web running at {local_url}", flush=True)
         if not no_browser:
             webbrowser.open(local_url)
+        app = create_app()
         if colab:
-            try:  # lets the notebook cell keep running while uvicorn serves
-                import nest_asyncio
-
-                nest_asyncio.apply()
-            except ImportError:
-                pass
-        uvicorn.run(create_app(), host=host, port=args.port, log_level="info")
+            _launch_colab(app, host, args.port)
+            return 0
+        _serve(app, host, args.port)
     except tunnel.TunnelError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     finally:
-        if handle is not None:
+        if handle is not None and not colab:
             handle.stop()
     return 0

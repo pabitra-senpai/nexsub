@@ -451,7 +451,8 @@ data = nexsub.to_json(transcript)
 
 For the React studio use
 [notebooks/nexsub_web_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_web_colab.ipynb)
-instead — it installs `nexsub[web,translate]` and calls `nexsub-web --share`.
+instead — it installs `nexsub[web,translate]` and launches `nexsub-web --share`
+from Python, returning the public URL immediately.
 
 The notebook is intentionally thin: it `pip install`s this package and calls
 `nexsub.ui.launch(share=True)`. Outputs go to `/content/nexsub_outputs`.
