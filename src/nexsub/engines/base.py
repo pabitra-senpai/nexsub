@@ -29,6 +29,7 @@ class TranscribeOptions:
     vad_filter: bool = True
     initial_prompt: str | None = None
     word_timestamps: bool = False
+    on_segment: Callable[[Segment], None] | None = None
 
     def __post_init__(self) -> None:
         if self.language:
