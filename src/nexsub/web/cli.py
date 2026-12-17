@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import sys
 import threading
@@ -57,9 +58,7 @@ def _launch_colab(app: object, host: str, port: int) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    try:
-        import uvicorn
-    except ImportError:
+    if importlib.util.find_spec("uvicorn") is None:
         print(
             "error: the web UI needs the 'web' extra. Install it with "
             '`pip install "nexsub[web]"`.',
