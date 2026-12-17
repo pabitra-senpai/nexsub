@@ -15,6 +15,7 @@ Or run the whole pipeline (transcribe, optionally translate, write, burn)::
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,6 +28,8 @@ from .core.segmenter import SegmentationConfig
 from .core.transcribe import transcribe_media
 from .core.translate import translate_transcript
 from .engines.base import Engine, ProgressCallback, TranscribeOptions
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -58,7 +61,20 @@ def transcribe(
 
     ``device="auto"`` (the default) uses CUDA when available and otherwise
     falls back to CPU with int8, logging a clear warning.
+
+    When ``engine`` is an :class:`~nexsub.engines.base.Engine` instance, the
+    caller owns it and is responsible for its configuration: ``model``,
+    ``device``, ``compute_type`` and ``engine_options`` only apply when
+    ``engine`` is a name (``"faster-whisper"`` by default).
     """
+    if isinstance(engine, Engine) and (
+        engine_options or model != "small" or device != "auto" or compute_type != "auto"
+    ):
+        logger.warning(
+            "model/device/compute_type/engine_options are ignored because an Engine "
+            "instance was passed; configure the engine itself instead."
+        )
+
     options = TranscribeOptions(
         language=language,
         task=task,
@@ -120,11 +136,27 @@ def generate(
     engine_options: dict | None = None,
     on_progress: ProgressCallback | None = None,
 ) -> GenerationResult:
-    """Run transcription, optional translation, subtitle files, and burn-in."""
+    """Run transcription, optional translation, subtitle files, and burn-in.
+
+    ``on_progress`` receives fractions across the whole pipeline: transcription
+    covers 0–0.8 when translation follows (0–1 otherwise) and translation
+    covers the rest, so progress never jumps backwards between stages.
+    """
     requested = _normalise_formats(formats)
     if burn and "srt" not in requested:
         requested.append("srt")
 
+    def stage_progress(start: float, end: float) -> ProgressCallback | None:
+        if on_progress is None:
+            return None
+
+        def report(fraction: float, message: str) -> None:
+            clamped = min(max(float(fraction), 0.0), 1.0)
+            on_progress(start + (end - start) * clamped, message)
+
+        return report
+
+    translate_start = 0.8 if translate_to else 1.0
     transcript = transcribe(
         media,
         model=model,
@@ -137,7 +169,7 @@ def generate(
         initial_prompt=initial_prompt,
         engine=engine,
         segmentation=segmentation,
-        on_progress=on_progress,
+        on_progress=stage_progress(0.0, translate_start),
         engine_options=engine_options,
     )
 
@@ -146,7 +178,7 @@ def generate(
             transcript,
             translate_to,
             source=transcript.language,
-            on_progress=on_progress,
+            on_progress=stage_progress(translate_start, 1.0),
         )
 
     media_path = Path(media).expanduser()

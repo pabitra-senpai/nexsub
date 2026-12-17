@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from nexsub.core.formats import format_timestamp
 from nexsub.core.models import Segment, Transcript
 from nexsub.core.segmenter import SegmentationConfig, normalize_segments, split_segment
 from nexsub.core.translate import translate_transcript
-from nexsub.engines.base import TranscribeOptions
+from nexsub.engines.base import Engine, TranscribeOptions
 
 
 class UpperTranslator:
@@ -63,19 +64,50 @@ def test_shifted_preserves_duration():
     assert shifted.duration == pytest.approx(1.0)
 
 
-def test_max_duration_caps_long_low_text_cue():
+def test_short_cue_over_a_long_pause_keeps_its_full_span():
+    # A 12 s raw segment containing one word used to be clipped to 7 s,
+    # leaving 7–12 s of audio without subtitles.
+    result = normalize_segments([Segment(0.0, 12.0, "Hello.")], SegmentationConfig())
+    assert [(segment.start, segment.end, segment.text) for segment in result] == [
+        (0.0, 12.0, "Hello.")
+    ]
+
+
+def test_max_duration_groups_without_truncating_the_timeline():
     result = normalize_segments(
         [Segment(0.0, 60.0, "hello world")],
         SegmentationConfig(max_duration=2.0, merge=False),
     )
     assert [segment.text for segment in result] == ["hello", "world"]
-    assert all(segment.duration <= 2.0 + 1e-9 for segment in result)
+    # A single word cannot be split further, so its real span is kept rather
+    # than truncating the audio coverage.
+    assert result[0].start == 0.0
+    assert result[-1].end == pytest.approx(60.0)
+    for previous, current in zip(result, result[1:], strict=False):
+        assert current.start == pytest.approx(previous.end)
 
 
-def test_word_level_split_respects_both_limits():
+def test_char_limit_splits_with_contiguous_timing():
+    result = normalize_segments(
+        [Segment(0.0, 40.0, "one two three four five six seven eight nine ten")],
+        SegmentationConfig(max_chars=20, max_duration=7.0, merge=False),
+    )
+    assert len(result) > 1
+    assert all(len(segment.text) <= 20 for segment in result)
+    assert all(segment.duration <= 7.0 for segment in result)
+    assert result[0].start == 0.0
+    assert result[-1].end == pytest.approx(40.0)
+    for previous, current in zip(result, result[1:], strict=False):
+        assert current.start == pytest.approx(previous.end)
+
+
+def test_word_level_split_respects_char_limit_and_coverage():
     result = split_segment(Segment(0.0, 60.0, "one two three four"), 10, 15)
     assert all(len(segment.text) <= 10 for segment in result)
-    assert all(segment.duration <= 15 + 1e-9 for segment in result)
+    assert result[0].start == 0.0
+    assert result[-1].end == pytest.approx(60.0)
+    for previous, current in zip(result, result[1:], strict=False):
+        assert current.start == pytest.approx(previous.end)
 
 
 def test_timestamp_rounds_half_up():
@@ -136,3 +168,60 @@ def test_burn_can_be_repeated(tmp_path: Path, monkeypatch):
         api.generate(media, output_dir=tmp_path / "subs", burn=True)
     assert len(seen) == 2
     assert all(call["overwrite"] is True for call in seen)
+
+
+def test_generate_progress_never_moves_backwards_with_translation(tmp_path: Path, monkeypatch):
+    media = tmp_path / "talk.mp4"
+    media.write_bytes(b"")
+    fractions: list[float] = []
+
+    def fake_transcribe(source, **kwargs):
+        on_progress = kwargs["on_progress"]
+        on_progress(0.5, "half")
+        on_progress(1.0, "done transcribing")
+        return Transcript(
+            [Segment(0.0, 1.0, "hello"), Segment(1.0, 2.0, "world")],
+            language="en",
+            duration=2.0,
+        )
+
+    def fake_translate(transcript, target, *, source=None, on_progress=None):
+        for index in range(1, len(transcript) + 1):
+            on_progress(index / len(transcript), f"cue {index}")
+        return transcript
+
+    monkeypatch.setattr(api, "transcribe", fake_transcribe)
+    monkeypatch.setattr(api, "translate_transcript", fake_translate)
+    api.generate(
+        media,
+        output_dir=tmp_path / "subs",
+        translate_to="bn",
+        on_progress=lambda fraction, message: fractions.append(fraction),
+    )
+    assert fractions == [
+        pytest.approx(0.4),
+        pytest.approx(0.8),
+        pytest.approx(0.9),
+        pytest.approx(1.0),
+    ]
+    assert fractions == sorted(fractions)
+
+
+def test_injected_engine_ignores_model_options_with_a_warning(tmp_path: Path, caplog):
+    media = tmp_path / "clip.mp4"
+    media.write_bytes(b"")
+
+    class FakeEngine(Engine):
+        name = "fake-warning"
+
+        def transcribe(self, media, options=None, on_progress=None):
+            return Transcript([Segment(0.0, 1.0, "hi")], language="en", duration=1.0)
+
+    with caplog.at_level(logging.WARNING, logger="nexsub.api"):
+        api.transcribe(media, engine=FakeEngine(), model="medium")
+    assert "ignored" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="nexsub.api"):
+        api.transcribe(media, engine=FakeEngine())
+    assert caplog.text == ""

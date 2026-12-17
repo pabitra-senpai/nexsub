@@ -12,6 +12,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -62,6 +63,32 @@ def _human_size(size: int) -> str:
     return f"{size} B"
 
 
+_STAGING_PREFIX = "nexsub_ui_"
+# Staged files are linked from the page, so they must outlive the run; old
+# folders are swept on a later run rather than deleted right away.
+_STAGING_TTL_SECONDS = 6 * 60 * 60
+
+
+def _cleanup_stale_staging(max_age: float = _STAGING_TTL_SECONDS) -> list[Path]:
+    """Delete staging folders older than ``max_age`` seconds.
+
+    Without this every run leaves a copy of its outputs (including any burned
+    video) in the temp directory for the life of the server. Recent folders
+    are kept so download links on an open page keep working. Never raises.
+    """
+    root = Path(tempfile.gettempdir())
+    cutoff = time.time() - max_age
+    removed: list[Path] = []
+    for folder in sorted(root.glob(f"{_STAGING_PREFIX}*")):
+        try:
+            if folder.is_dir() and folder.stat().st_mtime < cutoff:
+                shutil.rmtree(folder)
+                removed.append(folder)
+        except OSError:
+            continue
+    return removed
+
+
 def _stage_outputs(result: GenerationResult, stem: str) -> tuple[list[str], str]:
     """Copy generated files into a fresh folder and zip the subtitle files.
 
@@ -69,12 +96,15 @@ def _stage_outputs(result: GenerationResult, stem: str) -> tuple[list[str], str]
     output directory, so every link points at a file that exists, has a
     readable name, and is reachable even when the output directory is
     relative, read-only, or outside Gradio's allowed paths (share links).
+    Folders from earlier runs are swept once they are older than
+    :data:`_STAGING_TTL_SECONDS`.
     """
     produced = [Path(path) for path in result.files.values()]
     if result.burned_video is not None:
         produced.append(Path(result.burned_video))
 
-    folder = Path(tempfile.mkdtemp(prefix="nexsub_ui_"))
+    _cleanup_stale_staging()
+    folder = Path(tempfile.mkdtemp(prefix=_STAGING_PREFIX))
     staged: list[str] = []
     for src in produced:
         target = folder / src.name

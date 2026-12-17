@@ -6,9 +6,13 @@ filesystem, and download links are the part of the UI most likely to break.
 
 from __future__ import annotations
 
+import os
+import tempfile
+import time
 import zipfile
 from pathlib import Path
 
+import nexsub.ui as ui
 from nexsub.api import GenerationResult
 from nexsub.core.models import Segment, Transcript
 from nexsub.ui import _human_size, _stage_outputs
@@ -73,3 +77,26 @@ def test_human_size() -> None:
     assert _human_size(512) == "512 B"
     assert _human_size(2048) == "2.0 KB"
     assert _human_size(5 * 1024 * 1024) == "5.0 MB"
+
+
+def test_stale_staging_folders_are_swept_on_the_next_run(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    stale = tmp_path / f"{ui._STAGING_PREFIX}stale"
+    stale.mkdir()
+    (stale / "old.srt").write_text("old", encoding="utf-8")
+    old = time.time() - ui._STAGING_TTL_SECONDS - 60
+    os.utime(stale, (old, old))
+    fresh = tmp_path / f"{ui._STAGING_PREFIX}fresh"
+    fresh.mkdir()
+    unrelated = tmp_path / "other_folder"
+    unrelated.mkdir()
+
+    srt = tmp_path / "clip.srt"
+    srt.write_text("1\n", encoding="utf-8")
+    staged, _ = _stage_outputs(_result({"srt": srt}), "clip")
+
+    assert not stale.exists()  # old run swept; its download links are gone
+    assert fresh.is_dir()  # recent run kept so open download links still work
+    assert unrelated.is_dir()  # only nexsub staging folders are touched
+    assert Path(staged[0]).parent.name.startswith(ui._STAGING_PREFIX)
+    assert Path(staged[0]).parent.parent == tmp_path

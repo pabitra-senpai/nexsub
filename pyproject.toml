@@ -60,8 +60,10 @@ include = [
   "/tests",
   "/notebooks",
   "/examples",
+  "/assets",
   "/README.md",
   "/LICENSE",
+  "/CHANGELOG.md",
 ]
 
 [tool.pytest.ini_options]

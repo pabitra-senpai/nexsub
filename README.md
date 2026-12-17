@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/nexsub-logo.svg" alt="nexsub — subtitles from audio and video" width="720">
+  <img src="https://raw.githubusercontent.com/pabitra-senpai/nexsub/main/assets/nexsub-logo.svg" alt="nexsub — subtitles from audio and video" width="720">
 </p>
 
 <p align="center">
@@ -334,7 +334,13 @@ with Transcriber(create_engine("faster-whisper", model_size="small")) as transcr
 ```
 
 `Transcriber` closes the engine on exit. When you pass a pre-built engine to
-`nexsub.transcribe(..., engine=engine)`, the caller keeps ownership.
+`nexsub.transcribe(..., engine=engine)`, the caller keeps ownership, and
+`model` / `device` / `compute_type` / `engine_options` are ignored (configure the
+engine itself; a warning is logged if you pass them together).
+
+`on_progress` in `nexsub.generate()` covers the whole pipeline: transcription
+runs 0–0.8 when translation is requested (0–1 otherwise) and translation covers
+the rest, so progress never moves backwards between stages.
 
 ### Tune segmentation
 
@@ -495,7 +501,9 @@ audio/video ──► engine (faster-whisper) ──► raw cues
 - **Segmentation** merges neighbouring cues when the gap is ≤ `max_gap`, the
   combined text is ≤ `max_chars`, and the combined duration is ≤ `max_duration`.
   Long cues are split at word boundaries with timing distributed by character
-  count.
+  count. `max_duration` only limits merging and grouping: a cue is never
+  shortened, so a single word stretched over a long pause keeps its real end
+  and the audio stays covered by subtitles.
 - **Formats** wrap SRT/VTT lines at 42 characters by default. Pass
   `line_length=None` to disable wrapping.
 - **Safety rails** repair overlaps, drop empty cues, and renumber cues

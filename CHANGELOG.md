@@ -1,6 +1,26 @@
-# nexsub — bug fixes applied
+# Changelog
 
-All fixes verified with `pytest` (73 passed, 2 skipped).
+## 0.1.4 — 2026-12-17
+
+- **Segmentation keeps full audio coverage.** `max_duration` now only limits
+  merging and word grouping; cues are never truncated to fit it. A short cue
+  over a long pause (for example a single word spanning 12 s) previously ended
+  at 7 s, leaving the rest of that audio without subtitles.
+- **Pipeline progress is monotonic.** `nexsub.generate(..., on_progress=...)`
+  maps transcription to 0–0.8 when translation follows and translation to
+  0.8–1.0, so the UI progress bar no longer jumps back to near zero when
+  translation starts.
+- **UI staging folders are cleaned up.** `nexsub-ui` copies outputs into a
+  temporary folder for download links; folders older than 6 hours are now
+  removed on the next run instead of accumulating (including burned videos).
+- **Injecting an engine is explicit.** Passing an `Engine` instance together
+  with `model` / `device` / `compute_type` / `engine_options` now logs a
+  warning that those options are ignored (documented in the README).
+- **Packaging and docs.** The README logo uses an absolute URL (works on
+  PyPI), `assets/` is included in the sdist, and `FIXES.md` became this
+  changelog.
+
+## 0.1.3
 
 1. `src/nexsub/cli.py` — invalid `--max-chars` / `--max-duration` now produce a clean
    `error:` message instead of a raw traceback; `NEXSUB_OUTPUT_DIR` is now honoured
@@ -18,7 +38,7 @@ All fixes verified with `pytest` (73 passed, 2 skipped).
    clamped at zero.
 6. `src/nexsub/core/segmenter.py` — `--max-duration` now actually caps output cue
    durations; words are timed and grouped within both the character and duration
-   limits.
+   limits. (Superseded in 0.1.4: the cap truncated cues; see above.)
 7. `src/nexsub/core/formats.py` — timestamps use round-half-up instead of Python's
    banker's rounding.
 8. `src/nexsub/core/burn.py` — apostrophes in subtitle paths are escaped correctly
@@ -28,4 +48,4 @@ All fixes verified with `pytest` (73 passed, 2 skipped).
 10. `src/nexsub/ui.py` — `nexsub-ui` reports an invalid runtime setting cleanly.
 11. `README.md` — corrected the documented scope of `NEXSUB_OUTPUT_DIR` and of the
     device information shown by `info` / the UI header.
-12. `tests/test_regressions.py` — 13 new regression tests covering all of the above.
+12. `tests/test_regressions.py` — 13 new regression tests covering the above.

@@ -19,6 +19,8 @@ class SegmentationConfig:
 
     ``max_chars`` counts characters across the whole cue (not per rendered
     line). The default of 84 fits two 42-character subtitle lines.
+    ``max_duration`` limits merged and grouped cues; it never shortens a cue,
+    because dropping the tail would leave that audio without subtitles.
     """
 
     max_chars: int = 84
@@ -79,7 +81,13 @@ def split_text(text: str, max_chars: int = 84) -> list[str]:
 def _split_words_by_limits(
     text: str, max_chars: int, max_duration: float, start: float, duration: float
 ) -> list[Segment]:
-    """Assign word-level timings and group words within both limits."""
+    """Assign word-level timings and group words within both limits.
+
+    ``max_duration`` decides when a group is closed, it never truncates a cue:
+    a single word whose span exceeds ``max_duration`` (slow speech, music, a
+    hallucinated segment) keeps its real start and end so no part of the audio
+    is left without a cue. Text is still kept within ``max_chars``.
+    """
     words = text.split()
     if not words:
         return []
@@ -116,9 +124,9 @@ def _split_words_by_limits(
             chunk_text = combined
             chunk_end = word_end
             continue
-        output.append(Segment(chunk_start, min(chunk_end, chunk_start + max_duration), chunk_text))
+        output.append(Segment(chunk_start, chunk_end, chunk_text))
         chunk_start, chunk_end, chunk_text = word_start, word_end, word
-    output.append(Segment(chunk_start, min(chunk_end, chunk_start + max_duration), chunk_text))
+    output.append(Segment(chunk_start, chunk_end, chunk_text))
     return output
 
 
