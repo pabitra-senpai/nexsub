@@ -23,7 +23,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE CHANGELOG.md ./
 COPY src ./src
-COPY --from=frontend /web/src/nexsub/web/static ./src/nexsub/web/static
+COPY --from=frontend /src/nexsub/web/static ./src/nexsub/web/static
 RUN pip install ".[ui,web]"
 
 RUN useradd --create-home --uid 1000 nexsub \

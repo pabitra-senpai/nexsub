@@ -26,7 +26,8 @@ from .. import __version__, env
 from ..core.burn import ffmpeg_available
 from ..core.device import resolve_device
 from ..core.formats import SUPPORTED_FORMATS, normalise_format
-from .config import WebConfig, config as default_config
+from .config import WebConfig
+from .config import config as default_config
 from .security import (
     check_rate_limit,
     ensure_within,

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from ..core.models import Transcript
+from ..core.models import Segment, Transcript
 
 ProgressCallback = Callable[[float, str], None]
 """Called with a progress fraction in ``[0, 1]`` and a short status message."""

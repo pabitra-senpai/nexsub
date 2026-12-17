@@ -16,8 +16,11 @@ from starlette.websockets import WebSocketDisconnect  # noqa: E402
 from nexsub import __version__  # noqa: E402
 from nexsub.api import GenerationResult  # noqa: E402
 from nexsub.core.models import Segment, Transcript  # noqa: E402
-from nexsub.web import create_app  # noqa: E402
-from nexsub.web import security, store as store_module  # noqa: E402
+from nexsub.web import (  # noqa: E402
+    create_app,  # noqa: E402
+    security,
+)
+from nexsub.web import store as store_module  # noqa: E402
 from nexsub.web.config import WebConfig  # noqa: E402
 
 

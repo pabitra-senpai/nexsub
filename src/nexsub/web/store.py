@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import api
-from .config import WebConfig, config as default_config
+from .config import WebConfig
+from .config import config as default_config
 from .models import Job, JobStatus, segment_event
 
 logger = logging.getLogger(__name__)

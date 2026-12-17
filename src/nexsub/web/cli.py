@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         import uvicorn
-    except ImportError as exc:
+    except ImportError:
         print(
             "error: the web UI needs the 'web' extra. Install it with "
             '`pip install "nexsub[web]"`.',
