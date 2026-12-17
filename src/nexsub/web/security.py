@@ -13,8 +13,7 @@ from pathlib import Path
 from fastapi import Depends, HTTPException, Request, WebSocket, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-# The Gradio UI already parses this variable; reuse it instead of a second format.
-from ..ui import parse_auth
+from ..core.auth import parse_auth
 
 ALLOWED_EXTENSIONS = {
     ".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v",
