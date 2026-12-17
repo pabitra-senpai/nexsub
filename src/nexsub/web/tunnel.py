@@ -9,8 +9,8 @@ import shutil
 import stat
 import subprocess
 import sys
-import threading
 import tarfile
+import threading
 import urllib.request
 from concurrent.futures import Future
 from pathlib import Path
