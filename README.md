@@ -26,7 +26,8 @@
   <a href="#python-api">Python API</a> ·
   <a href="#web-ui">Web UI</a> ·
   <a href="#colab">Colab</a> ·
-  <a href="#docker">Docker</a>
+  <a href="#docker">Docker</a> ·
+  <a href="#premium-web-ui">Web studio</a>
 </p>
 
 ---
@@ -110,6 +111,7 @@ works out of the box; CUDA is used automatically when it is available.
 | **Optional translation** | Batched cue translation with `nexsub[translate]` (20 cues per request); timing never shifts. |
 | **Optional burn-in** | Render subtitles into an MP4/MKV with the system `ffmpeg`. |
 | **Three interfaces** | `nexsub`, `nexsub-ui`, and `import nexsub`. |
+| **Premium web studio** | `nexsub-web`: a FastAPI + React interface with live cue streaming, a synced subtitle editor, history and public share links. |
 | **Portable** | CPU and GPU Docker images, a thin Colab notebook, and CI on Python 3.10–3.13. |
 | **Clean repo** | No hardcoded paths, no committed media, no secrets. |
 
@@ -143,6 +145,7 @@ python -m pip install "nexsub[ui,translate] @ git+https://github.com/pabitra-sen
 | Extra | Adds | Entry point / module |
 | --- | --- | --- |
 | `ui` | Gradio web interface | `nexsub-ui` |
+| `web` | FastAPI backend + bundled React studio | `nexsub-web` |
 | `translate` | Batched cue translation via deep-translator | `nexsub.core.translate` |
 | `dev` | pytest, pytest-cov, ruff, build | development only |
 
@@ -284,6 +287,73 @@ The UI shows the detected runtime and whether CUDA is available. `--share` uses
 Gradio's tunnel and is **not** a replacement for authentication. For a public
 deployment, terminate TLS and add rate limiting at a reverse proxy.
 
+## Premium web UI (`nexsub-web`)
+
+A studio-grade alternative to the Gradio page, built with FastAPI + uvicorn and
+a React/Vite/TypeScript frontend (Tailwind CSS, Framer Motion, lucide-react).
+Dark/light themes, English/Bengali interface, live transcript streaming, a
+player-synced subtitle editor and job history.
+
+```bash
+python -m pip install "nexsub[web,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
+nexsub-web                                  # http://127.0.0.1:8000
+nexsub-web --host 0.0.0.0 --port 8000 --no-browser
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--host` | `127.0.0.1` | Bind address (`0.0.0.0` on a server or in Colab) |
+| `--port` | `8000` | Listen port |
+| `--share` | off | Public `https://*.trycloudflare.com` link via cloudflared |
+| `--model` | `small` | Default model pre-selected in the UI |
+| `--device` | `auto` | Default device (`auto`, `cpu`, `cuda`) |
+| `--workers` | `1` | Parallel transcription workers |
+| `--no-browser` | off | Do not open a browser tab |
+
+Upload a file, watch cues appear as the engine produces them, then click any
+line to seek in the player, edit text or timestamps inline, and export edited
+SRT/VTT/JSON/TXT. Recent jobs are kept in the browser's IndexedDB.
+
+> Screenshots: `assets/screenshots/studio.png` (upload), `editor.png` (editor)
+> — placeholders, to be captured from a running instance.
+
+**Why the bundle is committed.** `pip install "nexsub[web] @ git+https://…"`
+never runs npm, so `src/nexsub/web/static/` contains the prebuilt frontend.
+Rebuild it with `cd web && npm ci && npm run build`. CI's `frontend` job runs
+`npm test` and `npm run check-bundle`, which rebuilds into a temporary folder
+and fails if the committed bundle is stale. The wheel build also asserts that
+the bundle is packaged.
+
+**Public links.** `nexsub-web --share` downloads `cloudflared` into
+`~/.cache/nexsub/bin` (or uses the one on `PATH`), starts a Cloudflare quick
+tunnel and prints the public URL. Without `NEXSUB_UI_AUTH` it prints a loud
+warning: the link has **no password**. Never share sensitive media this way;
+set credentials first:
+
+```bash
+export NEXSUB_UI_AUTH='alice:correct-horse-battery-staple'
+nexsub-web --share --no-browser
+```
+
+HTTP Basic protects every `/api/*` route; WebSocket clients get a short-lived
+token from `/api/auth/token` because browsers cannot set headers on a
+WebSocket handshake. Uploads are limited by extension and by
+`NEXSUB_WEB_MAX_UPLOAD_MB`, stored under a random job ID, and job folders older
+than `NEXSUB_WEB_JOB_TTL` are deleted automatically. For a permanent public
+deployment, put TLS and a reverse proxy in front.
+
+| API | Purpose |
+| --- | --- |
+| `POST /api/jobs` | multipart upload + options → `job_id` |
+| `GET /api/jobs/{id}` | status, progress, cues, files |
+| `WS /ws/jobs/{id}` | live progress and streamed cues |
+| `GET /api/jobs/{id}/download?format=srt\|vtt\|json\|txt` | subtitle download |
+| `GET /api/jobs/{id}/media` | the uploaded media for the editor player |
+| `GET /api/info` | version, models, device, limits |
+| `POST /api/auth/token` | short-lived WebSocket token (Basic protected) |
+
+Google Colab: use [notebooks/nexsub_web_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_web_colab.ipynb).
+
 ## Python API
 
 ```python
@@ -378,6 +448,10 @@ data = nexsub.to_json(transcript)
 2. Optionally choose **Runtime → Change runtime type → T4 GPU**.
 3. Run the install cell, then the launch cell. A public Gradio link is printed.
 
+For the React studio use
+[notebooks/nexsub_web_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_web_colab.ipynb)
+instead — it installs `nexsub[web,translate]` and calls `nexsub-web --share`.
+
 The notebook is intentionally thin: it `pip install`s this package and calls
 `nexsub.ui.launch(share=True)`. Outputs go to `/content/nexsub_outputs`.
 
@@ -469,6 +543,10 @@ docker run --rm -p 7860:7860 -v nexsub-data:/data \
 # Run the CLI instead of the UI
 docker run --rm -v "$PWD:/media" --entrypoint nexsub nexsub \
   transcribe /media/talk.mp4 -o /media/subs
+
+# React studio (the image ships both interfaces; Gradio stays the default)
+docker run --rm -p 8000:8000 -v nexsub-data:/data --entrypoint nexsub-web \
+  nexsub --host 0.0.0.0 --port 8000 --no-browser
 ```
 
 ### Headless server
@@ -529,7 +607,12 @@ offline.
 | --- | --- |
 | `NEXSUB_OUTPUT_DIR` | Default output directory for the API/UI and for the CLI when `-o` is omitted (otherwise the input file's folder) |
 | `NEXSUB_RUNTIME` | Override runtime detection: `colab`, `local`, or `server` |
-| `NEXSUB_UI_AUTH` | Default `USER:PASSWORD` for `nexsub-ui` |
+| `NEXSUB_UI_AUTH` | Default `USER:PASSWORD` for `nexsub-ui` **and** `nexsub-web` |
+| `NEXSUB_WEB_WORKERS` | Parallel web transcription workers (default: `1`, jobs run one at a time) |
+| `NEXSUB_WEB_MAX_UPLOAD_MB` | Upload size limit for `nexsub-web` (default: `500`) |
+| `NEXSUB_WEB_JOB_TTL` | Seconds before a finished web job's files are deleted (default: `3600`) |
+| `NEXSUB_WEB_JOBS_DIR` | Where web uploads and outputs are stored (default: `NEXSUB_OUTPUT_DIR/web_jobs`) |
+| `NEXSUB_WEB_MODEL` / `NEXSUB_WEB_DEVICE` | Defaults pre-selected in the web studio |
 | `NEXSUB_CUDA_LIB_DIRS` | Extra CUDA library directories (`os.pathsep`-separated), searched before auto-detection |
 | `HF_HOME` | Hugging Face cache location for downloaded models |
 | `CUDA_VISIBLE_DEVICES` | Standard CUDA device selection |
@@ -565,12 +648,19 @@ timestamps through the API (`nexsub.to_txt(transcript, timestamps=True)`).
 │   │   ├── translate.py     # optional, lazy deep-translator
 │   │   ├── burn.py          # optional ffmpeg burn-in
 │   │   └── device.py        # CUDA detection and CPU fallback
-│   └── engines/
+│   ├── engines/
 │       ├── base.py          # Engine interface + lazy registry
 │       └── faster_whisper.py
-├── tests/                   # formats, segmentation, device, translation, burn, API
+│   └── web/                 # FastAPI app, queue, auth, tunnel (optional)
+│       ├── app.py           # REST + WebSocket endpoints
+│       ├── store.py         # job queue, TTL cleanup
+│       ├── cli.py           # `nexsub-web`
+│       └── static/          # prebuilt React bundle (committed)
+├── web/                     # React + Vite + TypeScript source
+├── tests/                   # formats, segmentation, device, translation, burn, API, web
 ├── assets/nexsub-logo.svg   # README / docs banner
 ├── notebooks/nexsub_colab.ipynb
+├── notebooks/nexsub_web_colab.ipynb
 ├── examples/python_api.py
 ├── Dockerfile               # CPU
 ├── Dockerfile.gpu           # CUDA 12
@@ -584,16 +674,24 @@ git clone https://github.com/pabitra-senpai/nexsub.git
 cd nexsub
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev,ui,translate]"
+python -m pip install -e ".[dev,ui,translate,web]"
 
 ruff check .
 pytest
 python -m build
+
+# Frontend (rebuild the committed bundle after any UI change)
+cd web
+npm ci
+npm test
+npm run build          # writes ../src/nexsub/web/static/
+npm run check-bundle   # verifies the committed bundle matches the sources
 ```
 
 The test suite is CPU-only and downloads no models. It covers format rendering,
 segmentation and timing, device selection, translation timing, ffmpeg filter
-escaping, and the API pipeline with a fake engine.
+escaping, the API pipeline with a fake engine, the FastAPI endpoints with a
+mocked transcriber, and frontend components with Vitest.
 
 ## Contributing
 
@@ -669,6 +767,11 @@ wrapping entirely.
   sensitive content, and check the provider's terms.
 - **Secrets belong in environment variables** (`NEXSUB_UI_AUTH`), not in commits
   or Dockerfiles. The Docker images run as a non-root user.
+- **Web uploads are stored per job** under a random ID and deleted after
+  `NEXSUB_WEB_JOB_TTL`. Downloads are resolved only from that job's own folder;
+  upload types and sizes are validated, and job creation is rate-limited.
+  `--share` uses a Cloudflare tunnel with **no password** unless
+  `NEXSUB_UI_AUTH` is set — treat that URL as public.
 
 ## Limitations
 

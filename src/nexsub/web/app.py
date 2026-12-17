@@ -61,15 +61,15 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
     @router.post("/jobs", status_code=status.HTTP_202_ACCEPTED)
     async def create_job(
         request: Request,
-        file: UploadFile = File(...),
-        model: str = Form(""),
-        language: str = Form("auto"),
-        task: str = Form("transcribe"),
-        translate_to: str = Form(""),
-        vad_filter: bool = Form(True),
-        initial_prompt: str = Form(""),
-        device: str = Form("auto"),
-        formats: str = Form(",".join(SUPPORTED_FORMATS)),
+        file: UploadFile = File(...),  # noqa: B008
+        model: str = Form(""),  # noqa: B008
+        language: str = Form("auto"),  # noqa: B008
+        task: str = Form("transcribe"),  # noqa: B008
+        translate_to: str = Form(""),  # noqa: B008
+        vad_filter: bool = Form(True),  # noqa: B008
+        initial_prompt: str = Form(""),  # noqa: B008
+        device: str = Form("auto"),  # noqa: B008
+        formats: str = Form(",".join(SUPPORTED_FORMATS)),  # noqa: B008
     ) -> dict[str, str]:
         check_rate_limit(request)
         limit = config.max_upload_mb * 1024 * 1024

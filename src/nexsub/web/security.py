@@ -37,7 +37,7 @@ def _expected_auth() -> tuple[str, str] | None:
 
 
 def require_auth(
-    credentials: HTTPBasicCredentials | None = Depends(_basic),
+    credentials: HTTPBasicCredentials | None = Depends(_basic),  # noqa: B008
 ) -> None:
     """HTTP Basic auth, enabled only when ``NEXSUB_UI_AUTH`` is set."""
     expected = _expected_auth()

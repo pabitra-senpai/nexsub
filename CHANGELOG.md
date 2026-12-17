@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.6 — 2026-12-17
+
+- **New premium web UI (`nexsub-web`).** FastAPI + uvicorn backend with a job
+  queue, REST + WebSocket progress/cue streaming, auth via `NEXSUB_UI_AUTH`,
+  upload/type/size validation, TTL cleanup and rate limiting.
+- **React studio.** Vite + TypeScript + Tailwind + Framer Motion + lucide-react
+  frontend with dark/light themes, EN/BN i18n, reduced-motion support, upload
+  and advanced settings, live processing view, a synced subtitle editor with
+  inline text/timing edits, timeline, edited exports and IndexedDB history.
+- **Prebuilt bundle committed** to `src/nexsub/web/static/` so `pip install
+  nexsub[web] @ git+https://…` works without npm; CI rebuilds and compares it.
+- **`--share`** opens a Cloudflare quick tunnel (auto-downloads cloudflared),
+  with a loud warning when no password is set, and works in Colab via the new
+  `notebooks/nexsub_web_colab.ipynb`.
+- **Docker** images are multi-stage (Node build → Python runtime), expose 7860
+  and 8000, and keep Gradio as the default entry point.
+- **Core hook:** optional `on_segment` callback in `TranscribeOptions`,
+  `api.transcribe()` and `api.generate()` for live cue streaming without
+  duplicating ASR logic.
+
 ## 0.1.5 — 2026-12-17
 
 - **Batched translation.** `translate_transcript()` now uses
