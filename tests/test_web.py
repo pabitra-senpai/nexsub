@@ -84,6 +84,9 @@ def test_upload_status_and_download(client: TestClient, monkeypatch) -> None:
     srt = client.get(f"/api/jobs/{job_id}/download", params={"format": "srt"})
     assert srt.status_code == 200
     assert "hello world" in srt.text
+    media = client.get(f"/api/jobs/{job_id}/media")
+    assert media.status_code == 200
+    assert media.content == b"not-really-video"
     assert client.get(
         f"/api/jobs/{job_id}/download", params={"format": "vtt"}
     ).status_code == 404

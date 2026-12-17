@@ -120,6 +120,21 @@ def create_app(settings: WebConfig | None = None) -> FastAPI:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown job")
         return job.public()
 
+    @router.get("/jobs/{job_id}/media")
+    async def media(job_id: str) -> FileResponse:
+        job = store.get(job_id)
+        if job is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown job")
+        path = ensure_within(job.input_path, job.output_dir)
+        media_types = {
+            ".mp4": "video/mp4", ".mkv": "video/x-matroska", ".mov": "video/quicktime",
+            ".webm": "video/webm", ".avi": "video/x-msvideo", ".m4v": "video/x-m4v",
+            ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4",
+            ".aac": "audio/aac", ".flac": "audio/flac", ".ogg": "audio/ogg",
+            ".opus": "audio/ogg",
+        }
+        return FileResponse(path, media_type=media_types.get(path.suffix.lower(), "application/octet-stream"))
+
     @router.get("/jobs/{job_id}/download")
     async def download(job_id: str, format: str = "srt") -> FileResponse:
         job = store.get(job_id)
