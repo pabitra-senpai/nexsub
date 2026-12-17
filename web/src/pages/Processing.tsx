@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, ArrowRight, Clock3, Type } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Clock3, FileArchive, Type } from "lucide-react";
 import { useI18n } from "../i18n";
+import { zipUrl } from "../lib/api";
 import { clock } from "../lib/format";
 import type { Job } from "../lib/types";
 import { ProgressRing } from "../components/ProgressRing";
@@ -61,10 +62,24 @@ export function Processing({ job, onOpenEditor, onReset }: Props) {
             </p>
           )}
           {job.status === "done" && (
-            <button type="button" onClick={onOpenEditor} className="btn-primary w-full">
-              {t("processing.openEditor")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </button>
+            <>
+              <button type="button" onClick={onOpenEditor} className="btn-primary w-full">
+                {t("processing.openEditor")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+              <a href={zipUrl(job.id)} download className="btn-ghost w-full text-xs">
+                <FileArchive className="h-3.5 w-3.5" aria-hidden />
+                {t("editor.zip")}
+              </a>
+              <div className="w-full space-y-1 text-left" aria-label="Output files">
+                {Object.entries(job.files).map(([format, name]) => (
+                  <p key={format} className="muted truncate text-[11px]">
+                    {name}
+                    {job.file_sizes?.[format] ? ` · ${(job.file_sizes[format] / 1024).toFixed(1)} KB` : ""}
+                  </p>
+                ))}
+              </div>
+            </>
           )}
         </div>
 

@@ -1,10 +1,10 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Download, RotateCcw } from "lucide-react";
+import { ArrowLeft, Download, FileArchive, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CueList } from "../components/CueList";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
-import { downloadUrl } from "../lib/api";
+import { downloadUrl, zipUrl } from "../lib/api";
 import { clock, downloadText, toJson, toSrt, toTxt, toVtt } from "../lib/format";
 import type { Job, Segment } from "../lib/types";
 
@@ -178,10 +178,15 @@ export function Editor({ job, onBack }: Props) {
                     href={downloadUrl(job.id, format)}
                     download
                     className="btn-ghost px-3 py-1.5 text-xs"
+                    title={format === "burned" ? t("editor.burned") : undefined}
                   >
                     .{format}
                   </a>
                 ))}
+                <a href={zipUrl(job.id)} download className="btn-ghost px-3 py-1.5 text-xs">
+                  <FileArchive className="h-3.5 w-3.5" aria-hidden />
+                  {t("editor.zip")}
+                </a>
               </div>
             </div>
           </div>

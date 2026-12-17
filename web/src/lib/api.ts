@@ -24,6 +24,10 @@ export function downloadUrl(id: string, format: string): string {
   return `/api/jobs/${encodeURIComponent(id)}/download?format=${encodeURIComponent(format)}`;
 }
 
+export function zipUrl(id: string): string {
+  return `/api/jobs/${encodeURIComponent(id)}/zip`;
+}
+
 export async function getSocketToken(): Promise<string> {
   const result = await read<{ token: string }>(
     await fetch("/api/auth/token", { method: "POST", credentials: "same-origin" }),

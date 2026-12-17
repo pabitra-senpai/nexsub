@@ -17,6 +17,7 @@ const base: Job = {
   eta: 8,
   segments: [],
   files: {},
+  file_sizes: {},
   language: null,
   duration: null,
   error: null,

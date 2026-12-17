@@ -113,6 +113,17 @@ export function Landing({ info, options, onOptionsChange, onStart, busy, error }
             )}
           </div>
         </motion.div>
+
+        <motion.div {...reveal(0.3)} className="mx-auto mt-12 grid max-w-5xl gap-4 md:grid-cols-2">
+          <section className="card p-5" aria-label={t("guide.title")}>
+            <h2 className="text-sm font-semibold">{t("guide.title")}</h2>
+            <p className="muted mt-2 text-sm leading-relaxed">{t("guide.text")}</p>
+          </section>
+          <section className="card p-5" aria-label={t("examples.title")}>
+            <h2 className="text-sm font-semibold">{t("examples.title")}</h2>
+            <p className="muted mt-2 text-sm leading-relaxed">{t("examples.text")}</p>
+          </section>
+        </motion.div>
       </div>
     </div>
   );

@@ -132,6 +132,51 @@ export function SettingsPanel({ options, onChange, models, formats }: Props) {
                 </label>
               </div>
 
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <input
+                    id="setting-burn"
+                    type="checkbox"
+                    checked={options.burn}
+                    onChange={(event) => update("burn", event.target.checked)}
+                    className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent)]"
+                  />
+                  <label htmlFor="setting-burn" className="text-sm">
+                    {t("upload.burn")}
+                  </label>
+                  <span className="muted text-[11px]">{t("upload.burnHint")}</span>
+                </div>
+                {options.burn && (
+                  <div>
+                    <label className="label" htmlFor="setting-font">
+                      {t("upload.fontSize")}
+                    </label>
+                    <input
+                      id="setting-font"
+                      type="number"
+                      min={1}
+                      className="input"
+                      value={options.font_size}
+                      placeholder="26"
+                      onChange={(event) => update("font_size", event.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="label" htmlFor="setting-output">
+                  {t("upload.outputDir")}
+                </label>
+                <input
+                  id="setting-output"
+                  className="input"
+                  value={options.output_dir}
+                  placeholder={t("upload.outputHint")}
+                  onChange={(event) => update("output_dir", event.target.value)}
+                />
+              </div>
+
               <fieldset className="sm:col-span-2 lg:col-span-3">
                 <legend className="label">{t("upload.formats")}</legend>
                 <div className="flex flex-wrap gap-2">

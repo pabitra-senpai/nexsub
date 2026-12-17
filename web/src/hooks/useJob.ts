@@ -14,6 +14,7 @@ const emptyJob = (id: string): Job => ({
   eta: null,
   segments: [],
   files: {},
+  file_sizes: {},
   language: null,
   duration: null,
   error: null,
@@ -30,6 +31,7 @@ export function reduceEvent(job: Job, event: JobEvent): Job {
         message: event.message ?? job.message,
         segments: event.segments ?? job.segments,
         files: event.files ?? job.files,
+        file_sizes: event.file_sizes ?? job.file_sizes,
         error: event.error ?? job.error,
       };
     case "status":
@@ -52,6 +54,7 @@ export function reduceEvent(job: Job, event: JobEvent): Job {
         message: "Done",
         segments: event.segments ?? job.segments,
         files: event.files ?? job.files,
+        file_sizes: event.file_sizes ?? job.file_sizes,
         language: event.language ?? job.language,
         duration: event.duration ?? job.duration,
       };

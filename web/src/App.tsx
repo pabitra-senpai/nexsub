@@ -30,6 +30,9 @@ function Studio() {
     vad_filter: true,
     initial_prompt: "",
     formats: ["srt", "vtt", "json", "txt"],
+    burn: false,
+    font_size: "",
+    output_dir: "",
   });
 
   useEffect(() => {
@@ -85,6 +88,9 @@ function Studio() {
     form.append("vad_filter", String(options.vad_filter));
     form.append("initial_prompt", options.initial_prompt);
     form.append("formats", options.formats.join(","));
+    form.append("burn", String(options.burn));
+    if (options.font_size.trim()) form.append("font_size", options.font_size.trim());
+    form.append("output_dir", options.output_dir);
     void start(form);
   };
 
