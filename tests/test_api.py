@@ -76,20 +76,3 @@ def test_missing_media_is_reported(tmp_path: Path):
         assert "missing.mp4" in str(exc)
     else:  # pragma: no cover
         raise AssertionError("expected FileNotFoundError")
-
-
-def test_on_segment_hook_is_forwarded(tmp_path: Path):
-    media = tmp_path / "clip.mp4"
-    media.write_bytes(b"")
-    seen: list[Segment] = []
-
-    class HookEngine(FakeEngine):
-        name = "hook-fake"
-
-        def transcribe(self, media, options=None, on_progress=None):
-            if options is not None and options.on_segment is not None:
-                options.on_segment(Segment(0.0, 1.0, "live"))
-            return Transcript([Segment(0.0, 1.0, "live")], language="en", duration=1.0)
-
-    nexsub.transcribe(media, engine=HookEngine(), on_segment=seen.append)
-    assert [segment.text for segment in seen] == ["live"]

@@ -1,13 +1,6 @@
-# CPU image: CPU int8 transcription with the premium web UI.
-# Override with `--entrypoint nexsub` to use the CLI.
-FROM node:22-alpine AS frontend
-WORKDIR /web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
-COPY web/ ./
-RUN npm run build
-
+# CPU image: CPU int8 transcription with the Gradio UI.
 FROM python:3.12-slim
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -19,10 +12,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE CHANGELOG.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-COPY --from=frontend /src/nexsub/web/static ./src/nexsub/web/static
-RUN pip install ".[web]"
+RUN pip install ".[ui]"
 
 RUN useradd --create-home --uid 1000 nexsub \
     && mkdir -p /data \
@@ -30,6 +22,6 @@ RUN useradd --create-home --uid 1000 nexsub \
 USER nexsub
 
 VOLUME ["/data"]
-EXPOSE 8000
+EXPOSE 7860
 
-ENTRYPOINT ["nexsub-web", "--host", "0.0.0.0", "--port", "8000", "--no-browser"]
+ENTRYPOINT ["nexsub-ui", "--host", "0.0.0.0", "--port", "7860", "--no-browser"]

@@ -17,14 +17,14 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import env
 from .core.burn import burn_subtitles
 from .core.formats import normalise_format, write
-from .core.models import Segment, Transcript
+from .core.models import Transcript
 from .core.segmenter import SegmentationConfig
 from .core.transcribe import transcribe_media
 from .core.translate import translate_transcript
@@ -56,7 +56,6 @@ def transcribe(
     engine: str | Engine = "faster-whisper",
     segmentation: SegmentationConfig | None = None,
     on_progress: ProgressCallback | None = None,
-    on_segment: Callable[[Segment], None] | None = None,
     engine_options: dict | None = None,
 ) -> Transcript:
     """Transcribe a media file and return normalised cues.
@@ -83,7 +82,6 @@ def transcribe(
         beam_size=beam_size,
         vad_filter=vad_filter,
         initial_prompt=initial_prompt,
-        on_segment=on_segment,
     )
     options_for_engine = {
         "model_size": model,
@@ -143,7 +141,6 @@ def generate(
     engine: str | Engine = "faster-whisper",
     engine_options: dict | None = None,
     on_progress: ProgressCallback | None = None,
-    on_segment: Callable[[Segment], None] | None = None,
 ) -> GenerationResult:
     """Run transcription, optional translation, subtitle files, and burn-in.
 
@@ -179,7 +176,6 @@ def generate(
         engine=engine,
         segmentation=segmentation,
         on_progress=stage_progress(0.0, translate_start),
-        on_segment=on_segment,
         engine_options=engine_options,
     )
 

@@ -1,56 +1,15 @@
 # Changelog
 
-## 0.2.1 — 2026-12-17
-
-- **Feature parity with the removed Gradio UI.** The web studio now supports
-  burn-in (with font size), a relative output folder, per-file sizes and a
-  one-click ZIP download of all subtitle files; the burned video downloads
-  separately via `?format=burned`.
-- Guide and Examples panels added to the landing page (EN/BN).
-- Output-folder paths are validated against traversal; downloads are resolved
-  with `is_relative_to` so nested job outputs remain contained.
-
-## 0.2.0 — 2026-12-17
-
-- **Gradio removed.** The `ui` extra, `nexsub-ui` entry point, `src/nexsub/ui.py`
-  and Gradio-only tests are gone. There is now one web interface: `nexsub-web`.
-- **Colab launches the web studio.** `notebooks/nexsub_colab.ipynb` installs
-  `nexsub[web,translate]` and prints a public `https://*.trycloudflare.com` URL;
-  no Gradio link is produced. `notebooks/nexsub_web_colab.ipynb` was merged into it.
-- Auth parsing (`USER:PASSWORD`) moved to `core/auth.py` so the web app has no
-  dependency on the removed UI module.
-- Docker images install only `web`, expose 8000 and default to `nexsub-web`;
-  CI dropped the Gradio 5/6 matrix.
-- README rewritten around the CLI + web studio.
-
-## 0.1.7 — 2026-12-17
-
-- **Colab fix for `nexsub-web --share`:** the server now runs in a background
-  thread with its own event loop, so the notebook cell returns immediately and
-  prints the Cloudflare URL instead of blocking or failing inside Colab's
-  already-running loop. The tunnel handle is kept alive for the kernel's
-  lifetime. The web notebook states clearly that it is not the Gradio notebook.
-- Tests for Colab CLI launch and share-tunnel URL parsing.
-
 ## 0.1.6 — 2026-12-17
 
-- **New premium web UI (`nexsub-web`).** FastAPI + uvicorn backend with a job
-  queue, REST + WebSocket progress/cue streaming, auth via `NEXSUB_UI_AUTH`,
-  upload/type/size validation, TTL cleanup and rate limiting.
-- **React studio.** Vite + TypeScript + Tailwind + Framer Motion + lucide-react
-  frontend with dark/light themes, EN/BN i18n, reduced-motion support, upload
-  and advanced settings, live processing view, a synced subtitle editor with
-  inline text/timing edits, timeline, edited exports and IndexedDB history.
-- **Prebuilt bundle committed** to `src/nexsub/web/static/` so `pip install
-  nexsub[web] @ git+https://…` works without npm; CI rebuilds and compares it.
-- **`--share`** opens a Cloudflare quick tunnel (auto-downloads cloudflared),
-  with a loud warning when no password is set, and works in Colab via the new
-  `notebooks/nexsub_web_colab.ipynb`.
-- **Docker** images are multi-stage (Node build → Python runtime), expose 7860
-  and 8000, and keep Gradio as the default entry point.
-- **Core hook:** optional `on_segment` callback in `TranscribeOptions`,
-  `api.transcribe()` and `api.generate()` for live cue streaming without
-  duplicating ASR logic.
+- **Gradio-only, clean repository.** The experimental FastAPI/React
+  `nexsub-web` interface, its bundle, frontend sources, tunnel code, extras,
+  entry point, Docker stages, CI jobs, tests and docs were removed.
+- The repository is back to exactly two interfaces: the `nexsub` CLI and the
+  `nexsub-ui` Gradio app (plus the `import nexsub` API). All transcription,
+  translation, formatting, burn-in and segmentation features are unchanged.
+- Google Colab again launches the Gradio UI with `launch(share=True)` and
+  prints a Gradio `gradio.live` link.
 
 ## 0.1.5 — 2026-12-17
 

@@ -42,7 +42,7 @@ class FasterWhisperEngine(Engine):
         except ImportError as exc:  # pragma: no cover - dependency is required
             raise ImportError(
                 "faster-whisper is not installed. Install nexsub with "
-                '`pip install nexsub`.'
+                '`pip install nexsub` or `pip install "nexsub[ui]"`.'
             ) from exc
 
         selection = resolve_device(device, compute_type)
@@ -117,10 +117,7 @@ class FasterWhisperEngine(Engine):
         duration = float(getattr(info, "duration", 0.0) or 0.0)
         segments: list[Segment] = []
         for raw in raw_segments:
-            segment = Segment(start=raw.start, end=raw.end, text=raw.text)
-            segments.append(segment)
-            if options.on_segment is not None:
-                options.on_segment(segment)
+            segments.append(Segment(start=raw.start, end=raw.end, text=raw.text))
             if on_progress is not None:
                 fraction = min(1.0, raw.end / duration) if duration > 0 else 0.0
                 on_progress(fraction, f"{len(segments)} cues transcribed")
