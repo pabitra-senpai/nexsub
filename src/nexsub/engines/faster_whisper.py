@@ -42,7 +42,7 @@ class FasterWhisperEngine(Engine):
         except ImportError as exc:  # pragma: no cover - dependency is required
             raise ImportError(
                 "faster-whisper is not installed. Install nexsub with "
-                '`pip install nexsub` or `pip install "nexsub[ui]"`.'
+                '`pip install nexsub`.'
             ) from exc
 
         selection = resolve_device(device, compute_type)

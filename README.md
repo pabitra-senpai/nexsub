@@ -24,10 +24,9 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#cli">CLI</a> ·
   <a href="#python-api">Python API</a> ·
-  <a href="#web-ui">Web UI</a> ·
   <a href="#colab">Colab</a> ·
   <a href="#docker">Docker</a> ·
-  <a href="#premium-web-ui">Web studio</a>
+  <a href="#web-ui">Web UI</a>
 </p>
 
 ---
@@ -37,10 +36,11 @@ runs Whisper models through [faster-whisper](https://github.com/SYSTRAN/faster-w
 cleans up cue timing, optionally translates subtitles, and can burn them into a
 video with ffmpeg.
 
-It ships as three things built on one core:
+It ships as two things built on one core:
 
 - a **CLI** (`nexsub`) for scripts and batch jobs,
-- a **Gradio web UI** (`nexsub-ui`) with optional password protection,
+- a **premium web studio** (`nexsub-web`) with live cue streaming, an editor
+  and optional password protection,
 - a **Python API** (`import nexsub`) for your own pipelines.
 
 Google Colab is **one supported runtime, not a dependency**. The same wheel runs
@@ -57,14 +57,14 @@ lives in [`src/nexsub/env.py`](src/nexsub/env.py) and the
 ## Quick start
 
 ```bash
-# 1. Install the CLI, UI, and translation extras straight from GitHub
-python -m pip install "nexsub[ui,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
+# 1. Install the CLI, web UI, and translation extras straight from GitHub
+python -m pip install "nexsub[web,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
 
 # 2. Generate SRT and VTT subtitles next to the input file
 nexsub transcribe talk.mp4 -f srt,vtt
 
-# 3. Or launch the web UI at http://127.0.0.1:7860
-nexsub-ui
+# 3. Or launch the web studio at http://127.0.0.1:8000
+nexsub-web
 ```
 
 There is no PyPI release yet, so install from this repository. CPU transcription
@@ -110,8 +110,7 @@ works out of the box; CUDA is used automatically when it is available.
 | **Four formats** | SRT, WebVTT, TXT, and JSON, including detected language and duration metadata. |
 | **Optional translation** | Batched cue translation with `nexsub[translate]` (20 cues per request); timing never shifts. |
 | **Optional burn-in** | Render subtitles into an MP4/MKV with the system `ffmpeg`. |
-| **Three interfaces** | `nexsub`, `nexsub-ui`, and `import nexsub`. |
-| **Premium web studio** | `nexsub-web`: a FastAPI + React interface with live cue streaming, a synced subtitle editor, history and public share links. |
+| **Two interfaces** | `nexsub` (CLI) and `nexsub-web` (FastAPI + React studio), plus `import nexsub`. The web studio has live cue streaming, a synced editor, history and public share links. |
 | **Portable** | CPU and GPU Docker images, a thin Colab notebook, and CI on Python 3.10–3.13. |
 | **Clean repo** | No hardcoded paths, no committed media, no secrets. |
 
@@ -134,17 +133,16 @@ works out of the box; CUDA is used automatically when it is available.
 python -m pip install "nexsub @ git+https://github.com/pabitra-senpai/nexsub.git"
 
 # Add the web UI
-python -m pip install "nexsub[ui] @ git+https://github.com/pabitra-senpai/nexsub.git"
+python -m pip install "nexsub[web] @ git+https://github.com/pabitra-senpai/nexsub.git"
 
 # Add the web UI and translation
-python -m pip install "nexsub[ui,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
+python -m pip install "nexsub[web,translate] @ git+https://github.com/pabitra-senpai/nexsub.git"
 ```
 
 ### Extras
 
 | Extra | Adds | Entry point / module |
 | --- | --- | --- |
-| `ui` | Gradio web interface | `nexsub-ui` |
 | `web` | FastAPI backend + bundled React studio | `nexsub-web` |
 | `translate` | Batched cue translation via deep-translator | `nexsub.core.translate` |
 | `dev` | pytest, pytest-cov, ruff, build | development only |
@@ -245,52 +243,10 @@ Welcome to nexsub.
 Subtitles are generated locally on your machine.
 ```
 
-## Web UI
+## Web UI (`nexsub-web`)
 
-```bash
-nexsub-ui
-```
-
-Open <http://127.0.0.1:7860>, upload an audio or video file, choose the model,
-language, formats, and optional translation, then download the results.
-
-The page is laid out top to bottom:
-
-- a **banner** with the detected runtime, CUDA devices, and ffmpeg availability,
-- the **controls** on the left and the **results** on the right: an SRT preview,
-  a status line with cue counts and file sizes, **individual download links**
-  for every produced file, and a **ZIP button** that downloads all subtitle
-  files from the run in one click (the burned video stays a separate download —
-  re-zipping it would only duplicate a large, already-compressed file),
-- a **Guide** panel explaining what every control does, and an **Examples**
-  panel with recipes (Bengali subtitles, burn-in, transcripts, …) paired with
-  the equivalent CLI command — so first-time users can see what each option is
-  for without leaving the page.
-
-Downloads are staged in a private temporary folder before they are served, so
-links keep working when the output directory is relative, read-only, or behind
-a `--share` tunnel.
-
-```bash
-# Expose on a server with basic auth
-nexsub-ui --host 0.0.0.0 --port 7860 --auth alice:correct-horse-battery-staple
-
-# Keep the password out of shell history
-export NEXSUB_UI_AUTH='alice:correct-horse-battery-staple'
-nexsub-ui --host 0.0.0.0
-
-# Public Gradio tunnel, no port forwarding
-nexsub-ui --share
-```
-
-The UI shows the detected runtime and whether CUDA is available. `--share` uses
-Gradio's tunnel and is **not** a replacement for authentication. For a public
-deployment, terminate TLS and add rate limiting at a reverse proxy.
-
-## Premium web UI (`nexsub-web`)
-
-A studio-grade alternative to the Gradio page, built with FastAPI + uvicorn and
-a React/Vite/TypeScript frontend (Tailwind CSS, Framer Motion, lucide-react).
+The studio-grade web interface, built with FastAPI + uvicorn and a
+React/Vite/TypeScript frontend (Tailwind CSS, Framer Motion, lucide-react).
 Dark/light themes, English/Bengali interface, live transcript streaming, a
 player-synced subtitle editor and job history.
 
@@ -353,7 +309,7 @@ deployment, put TLS and a reverse proxy in front.
 | `GET /api/info` | version, models, device, limits |
 | `POST /api/auth/token` | short-lived WebSocket token (Basic protected) |
 
-Google Colab: use [notebooks/nexsub_web_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_web_colab.ipynb).
+Google Colab: use [notebooks/nexsub_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_colab.ipynb).
 
 ## Python API
 
@@ -447,15 +403,11 @@ data = nexsub.to_json(transcript)
 
 1. Open [notebooks/nexsub_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_colab.ipynb).
 2. Optionally choose **Runtime → Change runtime type → T4 GPU**.
-3. Run the install cell, then the launch cell. A public Gradio link is printed.
+3. Run the install cell, then the launch cell. It installs `nexsub[web,translate]`
+   and starts `nexsub-web --share`; a public `https://*.trycloudflare.com` URL
+   is printed — open that URL in your browser. There is no Gradio UI.
 
-For the React studio use
-[notebooks/nexsub_web_colab.ipynb](https://colab.research.google.com/github/pabitra-senpai/nexsub/blob/main/notebooks/nexsub_web_colab.ipynb)
-instead — it installs `nexsub[web,translate]` and launches `nexsub-web --share`
-from Python, returning the public URL immediately.
-
-The notebook is intentionally thin: it `pip install`s this package and calls
-`nexsub.ui.launch(share=True)`. Outputs go to `/content/nexsub_outputs`.
+Outputs go to `/content/nexsub_outputs`, and the web job folders under it.
 
 Colab usually has CUDA runtime libraries from its PyTorch install. nexsub looks
 for them in `nvidia-*-cu12` wheels and `/usr/local/cuda*` and preloads them
@@ -523,38 +475,34 @@ CPU image:
 
 ```bash
 docker build -t nexsub .
-docker run --rm -p 7860:7860 -v nexsub-data:/data nexsub
+docker run --rm -p 8000:8000 -v nexsub-data:/data nexsub
 ```
 
 GPU image (requires the NVIDIA Container Toolkit):
 
 ```bash
 docker build -f Dockerfile.gpu -t nexsub:gpu .
-docker run --rm --gpus all -p 7860:7860 -v nexsub-data:/data nexsub:gpu
+docker run --rm --gpus all -p 8000:8000 -v nexsub-data:/data nexsub:gpu
 ```
 
-Both images run the UI on port **7860** as a non-root user. The `/data` volume
+Both images run the web UI on port **8000** as a non-root user. The `/data` volume
 holds outputs and the Hugging Face model cache, so models are not re-downloaded
 on every container start.
 
 ```bash
 # Password-protected deployment
-docker run --rm -p 7860:7860 -v nexsub-data:/data \
+docker run --rm -p 8000:8000 -v nexsub-data:/data \
   -e NEXSUB_UI_AUTH='alice:change-me' nexsub
 
 # Run the CLI instead of the UI
 docker run --rm -v "$PWD:/media" --entrypoint nexsub nexsub \
   transcribe /media/talk.mp4 -o /media/subs
-
-# React studio (the image ships both interfaces; Gradio stays the default)
-docker run --rm -p 8000:8000 -v nexsub-data:/data --entrypoint nexsub-web \
-  nexsub --host 0.0.0.0 --port 8000 --no-browser
 ```
 
 ### Headless server
 
 ```bash
-NEXSUB_RUNTIME=server nexsub-ui --host 0.0.0.0 --port 7860 --auth alice:change-me
+NEXSUB_RUNTIME=server nexsub-web --host 0.0.0.0 --port 8000 --no-browser
 ```
 
 Put nginx, Caddy, or another reverse proxy in front for TLS. The CLI works
@@ -577,7 +525,7 @@ audio/video ──► engine (faster-whisper) ──► raw cues
 ```
 
 - **Engines** implement `Engine.transcribe()` and are imported lazily, so
-  `import nexsub` never imports faster-whisper or Gradio.
+  `import nexsub` never imports faster-whisper, the web server or the frontend.
 - **Segmentation** merges neighbouring cues when the gap is ≤ `max_gap`, the
   combined text is ≤ `max_chars`, and the combined duration is ≤ `max_duration`.
   Long cues are split at word boundaries with timing distributed by character
@@ -609,7 +557,7 @@ offline.
 | --- | --- |
 | `NEXSUB_OUTPUT_DIR` | Default output directory for the API/UI and for the CLI when `-o` is omitted (otherwise the input file's folder) |
 | `NEXSUB_RUNTIME` | Override runtime detection: `colab`, `local`, or `server` |
-| `NEXSUB_UI_AUTH` | Default `USER:PASSWORD` for `nexsub-ui` **and** `nexsub-web` |
+| `NEXSUB_UI_AUTH` | `USER:PASSWORD` for `nexsub-web` basic auth (also used by the Colab notebook) |
 | `NEXSUB_WEB_WORKERS` | Parallel web transcription workers (default: `1`, jobs run one at a time) |
 | `NEXSUB_WEB_MAX_UPLOAD_MB` | Upload size limit for `nexsub-web` (default: `500`) |
 | `NEXSUB_WEB_JOB_TTL` | Seconds before a finished web job's files are deleted (default: `3600`) |
@@ -640,7 +588,6 @@ timestamps through the API (`nexsub.to_txt(transcript, timestamps=True)`).
 │   ├── __init__.py          # public exports
 │   ├── api.py               # transcribe() and generate()
 │   ├── cli.py               # `nexsub` entry point
-│   ├── ui.py                # `nexsub-ui` Gradio app
 │   ├── env.py               # Colab/local/server detection (only Colab-aware module)
 │   ├── core/                # runtime-agnostic: no google.colab imports
 │   │   ├── models.py        # Segment, Transcript
@@ -661,8 +608,7 @@ timestamps through the API (`nexsub.to_txt(transcript, timestamps=True)`).
 ├── web/                     # React + Vite + TypeScript source
 ├── tests/                   # formats, segmentation, device, translation, burn, API, web
 ├── assets/nexsub-logo.svg   # README / docs banner
-├── notebooks/nexsub_colab.ipynb
-├── notebooks/nexsub_web_colab.ipynb
+├── notebooks/nexsub_colab.ipynb   # installs + launches the web UI
 ├── examples/python_api.py
 ├── Dockerfile               # CPU
 ├── Dockerfile.gpu           # CUDA 12
@@ -749,8 +695,9 @@ Pass `--language` with an ISO-639-1 code. For translation, also check the target
 code (`--translate bn`, `--translate en`, …).
 
 **The UI share link does not open**
-`--share` needs outbound access to Gradio's tunnel service. On restricted
-networks, use `--host 0.0.0.0` behind your own reverse proxy instead.
+`--share` needs outbound access to Cloudflare's tunnel service (and downloads
+cloudflared on first use). On restricted networks, use `--host 0.0.0.0` behind
+your own reverse proxy instead.
 
 **Subtitles look like one long line**
 SRT/VTT wrapping defaults to 42 characters per line. Adjust cue length with
@@ -793,7 +740,6 @@ nexsub stands on excellent open-source work:
 - [OpenAI Whisper](https://github.com/openai/whisper) for the models.
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and
   [CTranslate2](https://github.com/OpenNMT/CTranslate2) for fast inference.
-- [Gradio](https://www.gradio.app/) for the web UI.
 - [FFmpeg](https://ffmpeg.org/) for burn-in and media handling.
 - [deep-translator](https://github.com/nidhaloff/deep-translator) for optional
   translation.

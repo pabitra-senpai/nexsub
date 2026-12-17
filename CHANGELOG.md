@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — 2026-12-17
+
+- **Gradio removed.** The `ui` extra, `nexsub-ui` entry point, `src/nexsub/ui.py`
+  and Gradio-only tests are gone. There is now one web interface: `nexsub-web`.
+- **Colab launches the web studio.** `notebooks/nexsub_colab.ipynb` installs
+  `nexsub[web,translate]` and prints a public `https://*.trycloudflare.com` URL;
+  no Gradio link is produced. `notebooks/nexsub_web_colab.ipynb` was merged into it.
+- Auth parsing (`USER:PASSWORD`) moved to `core/auth.py` so the web app has no
+  dependency on the removed UI module.
+- Docker images install only `web`, expose 8000 and default to `nexsub-web`;
+  CI dropped the Gradio 5/6 matrix.
+- README rewritten around the CLI + web studio.
+
 ## 0.1.7 — 2026-12-17
 
 - **Colab fix for `nexsub-web --share`:** the server now runs in a background
