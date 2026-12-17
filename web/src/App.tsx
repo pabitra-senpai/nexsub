@@ -5,7 +5,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { I18nProvider, useI18n } from "./i18n";
 import { ThemeProvider } from "./theme";
 import { useJob } from "./hooks/useJob";
-import { getInfo } from "./lib/api";
+import { getInfo, getJob } from "./lib/api";
 import { listJobs, removeJob, saveJob } from "./lib/history";
 import type { HistoryEntry, Job, JobOptions, ServerInfo } from "./lib/types";
 import { Landing } from "./pages/Landing";
@@ -139,8 +139,17 @@ function Studio() {
             <History
               entries={history}
               onOpen={(id) => {
-                void open(id);
-                setView("processing");
+                // Job files expire on the server (NEXSUB_WEB_JOB_TTL); drop
+                // stale history entries instead of showing an empty screen.
+                void getJob(id)
+                  .then(() => {
+                    void open(id);
+                    setView("processing");
+                  })
+                  .catch(() => {
+                    void removeJob(id).then(() => listJobs().then(setHistory));
+                    notify(t("history.expired"), "error");
+                  });
               }}
               onDelete={(id) => {
                 void removeJob(id).then(() => listJobs().then(setHistory));
