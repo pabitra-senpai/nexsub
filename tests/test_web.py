@@ -171,3 +171,63 @@ def test_info_and_spa_fallback(client: TestClient) -> None:
     assert client.get("/api/jobs/unknown").status_code == 404
     assert client.get("/").status_code == 200
     assert client.get("/some/ spa /route").status_code == 200
+
+
+def test_burn_zip_file_sizes_and_output_subdir(client: TestClient, monkeypatch) -> None:
+    seen: dict[str, object] = {}
+
+    def generate_with_burn(media: str | Path, **kwargs: Any) -> GenerationResult:
+        seen.update(kwargs)
+        folder = Path(kwargs["output_dir"])
+        folder.mkdir(parents=True, exist_ok=True)
+        files: dict[str, Path] = {}
+        for fmt in kwargs["formats"]:
+            path = folder / f"talk.{fmt}"
+            path.write_text(f"[{fmt}]", encoding="utf-8")
+            files[fmt] = path
+        burned = folder / "talk.burned.mp4"
+        burned.write_bytes(b"video")
+        return GenerationResult(
+            transcript=Transcript([Segment(0, 1, "hi")], language="en", duration=1.0),
+            files=files,
+            burned_video=burned,
+        )
+
+    monkeypatch.setattr(store_module.api, "generate", generate_with_burn)
+    response = client.post(
+        "/api/jobs",
+        files={"file": ("talk.mp4", b"video", "video/mp4")},
+        data={
+            "formats": "srt,vtt",
+            "burn": "true",
+            "font_size": "26",
+            "output_dir": "subs/nested",
+        },
+    )
+    assert response.status_code == 202
+    data = _wait_done(client, response.json()["job_id"])
+    assert set(data["files"]) == {"srt", "vtt", "burned"}
+    assert data["file_sizes"]["srt"] > 0
+    assert seen["burn"] is True
+    assert seen["burn_options"] == {"font_size": 26}
+    assert Path(str(seen["output_dir"])).name == "nested"
+
+    burned = client.get(f"/api/jobs/{data['id']}/download", params={"format": "burned"})
+    assert burned.status_code == 200
+    assert burned.content == b"video"
+
+    zipped = client.get(f"/api/jobs/{data['id']}/zip")
+    assert zipped.status_code == 200
+    assert "talk_subtitles.zip" in zipped.headers["content-disposition"]
+    import zipfile
+    with zipfile.ZipFile(__import__("io").BytesIO(zipped.content)) as archive:
+        assert sorted(archive.namelist()) == ["talk.srt", "talk.vtt"]
+
+
+def test_unsafe_output_dir_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/api/jobs",
+        files={"file": ("talk.mp4", b"x")},
+        data={"output_dir": "../../outside"},
+    )
+    assert response.status_code == 400

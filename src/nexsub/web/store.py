@@ -152,11 +152,16 @@ class JobStore:
                 job.segments.pop(0)
             self._emit(job.id, {"type": "segment", "segment": event})
 
+        subdir = Path(str(options.get("output_subdir") or ""))
+        target_dir = job.output_dir / subdir if str(subdir) not in {"", "."} else job.output_dir
+        font_size = options.get("font_size")
         result = api.generate(
             job.input_path,
-            output_dir=job.output_dir,
+            output_dir=target_dir,
             formats=options.get("formats") or ["srt", "vtt", "json", "txt"],
             translate_to=options.get("translate_to") or None,
+            burn=bool(options.get("burn", False)),
+            burn_options={"font_size": int(font_size)} if font_size is not None else None,
             model=options.get("model") or self.config.default_model,
             language=options.get("language") or None,
             task=options.get("task") or "transcribe",
@@ -173,7 +178,17 @@ class JobStore:
             {**segment_event(segment), "id": index}
             for index, segment in enumerate(result.transcript, start=1)
         ][:MAX_SEGMENTS]
-        job.files = {fmt: path.name for fmt, path in result.files.items()}
+        job.files = {
+            fmt: str(path.relative_to(job.output_dir)) for fmt, path in result.files.items()
+        }
+        if result.burned_video is not None:
+            job.files["burned"] = str(result.burned_video.relative_to(job.output_dir))
+        job.file_sizes = {}
+        for key, name in job.files.items():
+            try:
+                job.file_sizes[key] = (job.output_dir / name).stat().st_size
+            except OSError:
+                pass
         job.language = result.transcript.language
         job.duration = result.transcript.duration
         job.status = JobStatus.DONE
@@ -186,6 +201,7 @@ class JobStore:
             {
                 "type": "done",
                 "files": dict(job.files),
+                "file_sizes": dict(job.file_sizes),
                 "segments": list(job.segments),
                 "language": job.language,
                 "duration": job.duration,
@@ -200,6 +216,7 @@ class JobStore:
             "message": job.message,
             "segments": list(job.segments),
             "files": dict(job.files),
+            "file_sizes": dict(job.file_sizes),
             "error": job.error,
         }
 

@@ -31,6 +31,7 @@ class Job:
     finished_at: float | None = None
     segments: list[dict[str, Any]] = field(default_factory=list)
     files: dict[str, str] = field(default_factory=dict)
+    file_sizes: dict[str, int] = field(default_factory=dict)
     language: str | None = None
     duration: float | None = None
     error: str | None = None
@@ -64,6 +65,7 @@ class Job:
             "eta": None if self.eta is None else round(self.eta, 2),
             "segments": list(self.segments),
             "files": dict(self.files),
+            "file_sizes": dict(self.file_sizes),
             "language": self.language,
             "duration": self.duration,
             "error": self.error,
